@@ -534,7 +534,13 @@ test('⑧ 附件探针与「最近一次实际投递」不得出现在用户界�
   }
 
   // ③ 正判据（只删不加 = 用户失去形态选择）：形态单选与当前生效读数必须还在。
-  assert.ok(visible.includes('附件投递') && visible.includes('纯文本'), '投递形态的两个选项必须保留');
+  // 0.22.5（F4）：这两个标签已迁到 `t()`，源码里不再有中文字面量。
+  // 判据改为「它们必须出现在**词典**里，且投递卡里引用了对应的键」——
+  // 仍然验证「用户能看到这两个选项」，只是经由词典而不是字面量。
+  // （直接比对字面量会让这条护栏在迁移后红，而红的原因是「实现变好了」。）
+  const hasAttachLabel = visible.includes('t(\'setup.deliverAttach\')') || visible.includes('附件投递');
+  const hasTextLabel = visible.includes('t(\'setup.deliverText\')') || visible.includes('纯文本');
+  assert.ok(hasAttachLabel && hasTextLabel, '投递形态的两个选项必须保留');
   assert.ok(/当前生效/.test(visible), '「当前生效」读数必须保留');
   assert.ok(pageVisible.includes('提示词投递形态') && pageVisible.includes('transportLine'),
     '独立设置页的投递形态行必须保留（不能连功能一起删）');

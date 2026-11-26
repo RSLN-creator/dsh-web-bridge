@@ -134,3 +134,18 @@ test('★ 0.22.5 F4 面板语言兜底：留不住 localStorage 时**不得**跳
       'navigator 只允许「明确是 en 才切英文」，其余一律留在 zh');
   });
 });
+
+test('★ 0.22.5 F4 每一处 t(...) 的键都必须在词典里（否则界面显示成 ⟨key⟩）', () => {
+  // 这条是本轮实际漏掉过一次的缺口：迁 `setup.mainSet` 时顺手写了 `t('setup.period')`，
+  // 而词典里没有这个键——**没有任何护栏红**，界面上会显示成 `⟨setup.period⟩`。
+  // 键集相等护栏只比对两份词典，查不到「调用了不存在的键」。
+  return import('node:fs').then(({ readFileSync }) => {
+    const src = readFileSync(new URL('../lib/client.cjs', import.meta.url), 'utf8');
+    // 收集所有 t('...') 的键（排除 t( 出现在**词典里**的情形：词典是 ['zh','en'] 数组，不调 t()）
+    const used = new Set([...src.matchAll(/\bt\('([a-z][\w.]*\.[\w.]+)'\)/g)].map((m) => m[1]));
+    assert.ok(used.size >= 60, `只找到 ${used.size} 个 t() 键，判据可能在空转`);
+    const missing = [...used].filter((k) => !PANEL_MSG[k]);
+    assert.deepEqual(missing, [],
+      '这些键被 t() 引用了但词典里没有——界面上会原样显示成 ⟨key⟩：\n  ' + missing.join('\n  '));
+  });
+});

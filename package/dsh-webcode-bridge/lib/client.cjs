@@ -219,6 +219,30 @@ window.__ModuleLoader__.load({
       'wait.noCalls': ['尚无调用记录（完成一次生成后此处显示实测速度）', 'No calls yet (measured speed appears after one generation)'],
       'wait.firstCall': ['首次网页调用完成后显示实测数据', 'Measured data appears after the first web call'],
       'wait.noneShort': ['暂无记录', 'No records'],
+      'setup.followGlobalTitle': ["跟随全局页那一档（未覆盖时就是这个）", "Follow the global setting (this is what applies when not overridden)"],
+      'setup.attachTitle': ["超过阈值的正文改为附件上传；任何一步失败都自动回落纯文本", "Over-threshold bodies are delivered as a file attachment; any failing step falls back to plain text automatically"],
+      'setup.inlineTitle': ["正文逐字写进网页输入框（旧行为）", "Write the body verbatim into the page composer (previous behaviour)"],
+      'setup.transportInherited': ["未覆盖：跟随全局投递形态。", "Not overridden: follows the global delivery mode."],
+      'setup.siteDefaultModel': ["本网站默认模型", "This site's default model"],
+      'setup.followMain': ["跟随主线", "Follow main line"],
+      'setup.mainLine': ["主线落点", "Main line"],
+      'setup.notSet': ["（未设置）", "(not set)"],
+      'setup.noModels': ["本站点没有可用模型，无法设为主线默认。", "This site has no available model, so it cannot become the main-line default."],
+      'setup.mainSet': ["主线默认已设为 ", "Main-line default set to "],
+      'setup.period': ["。", "."],
+      'update.failed': ["更新失败：", "Update failed: "],
+      'update.check': ["到 GitHub Releases 查一次有没有新版本", "Check GitHub Releases once for a newer version"],
+      'setup.buildHash': ["构建指纹：", "Build fingerprint: "],
+      'setup.lead': ["右侧是可操作的真实网页，模型与工具都走网页原生流程。", "The right pane is the real, operable web page; both the model and tools run through the site's native flow."],
+      'setup.scopeAria': ["设置范围", "Settings scope"],
+      'setup.global': ["全局", "Global"],
+      'setup.sendGap': ["发送间隔", "Send gap"],
+      'setup.custom': ["自定义…", "Custom…"],
+      'common.save': ["保存", "Save"],
+      'setup.followGlobal': ["跟随全局", "Follow global"],
+      'setup.transport': ["投递形态", "Delivery mode"],
+      'setup.deliverAttach': ["附件投递", "Attachment"],
+      'setup.deliverText': ["纯文本", "Plain text"],
       'sitePrompt.clearTitle': ["清空本网站的指令（该站点只剩全局指令）", "Clear this site's instruction (only the global one remains)"],
       'sitePrompt.clear': ["清空", "Clear"],
       'sitePrompt.viewTemplate': ["查看该站点此刻的只读模板", "View this site's current read-only template"],
@@ -2461,7 +2485,7 @@ window.__ModuleLoader__.load({
             setUpdateNotice({ tone: 'bad', text: '更新失败：' + ((r && (r.error || r.output)) || '未知原因') });
           }
         } catch (e) {
-          setUpdateNotice({ tone: 'bad', text: '更新失败：' + e.message });
+          setUpdateNotice({ tone: 'bad', text: t('update.failed') + e.message });
         } finally { setUpdating(false); }
       }
 
@@ -2542,7 +2566,7 @@ window.__ModuleLoader__.load({
               disabled: updating || updateCheckedLoading,
               title: updateInfo?.status === 'outdated'
                 ? '安装 v' + updateInfo.latest + '（装完需要重启 dsh web）'
-                : '到 GitHub Releases 查一次有没有新版本',
+                : t('update.check'),
               onClick: () => (updateInfo?.status === 'outdated' ? doUpdate() : doCheckUpdate()),
             }, updating ? '更新中…' : updateCheckedLoading ? '检查中…'
               : updateInfo?.status === 'outdated' ? '更新到 v' + updateInfo.latest : '检查更新'),
@@ -2557,12 +2581,12 @@ window.__ModuleLoader__.load({
         updateNotice
           ? h('p', { className: 'hwb-update-notice ' + (updateNotice.tone || ''), role: 'status' }, updateNotice.text)
           : null,
-        build?.hash && h('p', { className: 'hwb-build' }, '构建指纹：' + build.hash + (build.version ? ' · v' + build.version : '')),
+        build?.hash && h('p', { className: 'hwb-build' }, t('setup.buildHash') + build.hash + (build.version ? ' · v' + build.version : '')),
         // 0.19.x：原文写的是「用已登录的 Edge 网页」，那是驱动改造前的措辞——桥用的是
         // 自带的 Chromium（系统浏览器只是兜底），写 Edge 会让用户以为要另装一个。
         // 0.22.4：说明句压到一行（用户口径：界面描述对齐官方「浏览会话工作区的文件」
         // 那种量级，约 10–20 字）。能省的是修辞，不能省的是「右侧是真网页」这个事实。
-        h('p', { className: 'hwb-lead' }, '右侧是可操作的真实网页，模型与工具都走网页原生流程。'),
+        h('p', { className: 'hwb-lead' }, t('setup.lead')),
 
         // ---- 站点 tab 条（0.16.33，0.16.38 改为滚轮横向滚动）------------------
         //
@@ -2580,12 +2604,12 @@ window.__ModuleLoader__.load({
         //
         // 角标数字是该站点的账户数（含默认槽）——「这个站点有几个号」是切 tab 前
         // 最想知道的一件事，而它恰好只有账户行数据知道，不必再点进去看。
-        h('div', { className: 'hwb-settings-tabs', role: 'tablist', 'aria-label': '设置范围', ref: tabsRef },
+        h('div', { className: 'hwb-settings-tabs', role: 'tablist', 'aria-label': t('setup.scopeAria'), ref: tabsRef },
           h('button', {
             type: 'button', role: 'tab', 'aria-selected': settingsTab === '',
             className: 'hwb-settings-tab' + (settingsTab === '' ? ' on' : ''),
             onClick: () => setSettingsTab(''),
-          }, '全局'),
+          }, t('setup.global')),
           Object.keys(SITE_NAMES).map(sid => {
             const n = (sites || []).filter(r => r && r.siteId === sid).length;
             return h('button', {
@@ -2633,7 +2657,7 @@ window.__ModuleLoader__.load({
           const presets = [0, 2000, 5000, 10000, 30000, 60000];
           return h('div', { className: 'hwb-card' },
             h('h3', { className: 'hwb-group first' }, siteName(settingsTab) + ' 的排队间隔'),
-            h('div', { className: 'hwb-row' }, h('span', { className: 'hwb-row-label' }, '发送间隔'),
+            h('div', { className: 'hwb-row' }, h('span', { className: 'hwb-row-label' }, t('setup.sendGap')),
               h('div', { className: 'hwb-row-main' },
                 h('select', {
                   className: 'hwb-model-select', style: { maxWidth: '150px' },
@@ -2645,7 +2669,7 @@ window.__ModuleLoader__.load({
                   },
                 },
                   presets.map(p => h('option', { key: p, value: String(p) }, p === 0 ? '关闭' : (p / 1000) + ' 秒')),
-                  h('option', { value: 'custom' }, '自定义…')),
+                  h('option', { value: 'custom' }, t('setup.custom'))),
                 h('input', {
                   type: 'number', className: 'hwb-model-select', style: { maxWidth: '130px' },
                   min: 0, max: 600000, step: 500,
@@ -2656,12 +2680,12 @@ window.__ModuleLoader__.load({
                 h('button', {
                   disabled: pending || draft === (cur === null ? null : Math.round(Number(slotGapSaved[settingsTab]) || 0)),
                   onClick: () => saveSlotGap(settingsTab, draft),
-                }, '保存'),
+                }, t('common.save')),
                 cur !== null && h('button', {
                   disabled: pending,
                   title: t('setup.clearSiteGap'),
                   onClick: () => clearSlotGap(settingsTab),
-                }, '跟随全局'),
+                }, t('setup.followGlobal')),
                 slotGapNotice && h('span', { className: 'hwb-hint' }, slotGapNotice))),
             h('p', { className: 'hwb-hint indent' },
               cur === null
@@ -2691,23 +2715,23 @@ window.__ModuleLoader__.load({
             // 「不得出现全局卡」由 test/client-render.test.mjs 的 0.16.38 作用域用例按
             // 词钉住——同词会让那条护栏分不清「全局卡漏到站点页」与「站点卡起了同名」。
             h('h3', { className: 'hwb-group first' }, siteName(settingsTab) + ' 的投递形态'),
-            h('div', { className: 'hwb-row' }, h('span', { className: 'hwb-row-label' }, '投递形态'),
+            h('div', { className: 'hwb-row' }, h('span', { className: 'hwb-row-label' }, t('setup.transport')),
               h('div', { className: 'hwb-row-main' },
-                h('label', { className: 'hwb-consent', title: '跟随全局页那一档（未覆盖时就是这个）' },
+                h('label', { className: 'hwb-consent', title: t('setup.followGlobalTitle') },
                   h('input', { type: 'radio', name: 'hwb-site-transport', checked: cur === null, disabled: pending,
                     onChange: () => saveSiteTransport(settingsTab, null) }),
                   h('span', null, '跟随全局')),
-                h('label', { className: 'hwb-consent', title: '超过阈值的正文改为附件上传；任何一步失败都自动回落纯文本' },
+                h('label', { className: 'hwb-consent', title: t('setup.attachTitle') },
                   h('input', { type: 'radio', name: 'hwb-site-transport', checked: cur === 'attach', disabled: pending,
                     onChange: () => saveSiteTransport(settingsTab, 'attach') }),
                   h('span', null, '附件投递')),
-                h('label', { className: 'hwb-consent', title: '正文逐字写进网页输入框（旧行为）' },
+                h('label', { className: 'hwb-consent', title: t('setup.inlineTitle') },
                   h('input', { type: 'radio', name: 'hwb-site-transport', checked: cur === 'inline', disabled: pending,
                     onChange: () => saveSiteTransport(settingsTab, 'inline') }),
                   h('span', null, '纯文本')),
                 siteTransportNotice && h('span', { className: 'hwb-hint' }, siteTransportNotice))),
             h('p', { className: 'hwb-hint indent' }, cur === null
-              ? '未覆盖：跟随全局投递形态。'
+              ? t('setup.transportInherited')
               : '已覆盖为「' + (cur === 'inline' ? '纯文本' : '附件投递') + '」，只对本站点生效。'),
             h('p', { className: 'hwb-hint indent' }, '当前生效：' + (attachStatus?.transportLine || '读数加载中…')));
         })(),
@@ -2727,7 +2751,7 @@ window.__ModuleLoader__.load({
         //   · 深度思考       → thinkMode（全局单值），只有 deepseek 站点的开关已校准。
         settingsTab && h('div', { className: 'hwb-card' },
           h('h3', { className: 'hwb-group first' }, siteName(settingsTab) + ' 的模型'),
-          h('div', { className: 'hwb-row' }, h('span', { className: 'hwb-row-label' }, '本网站默认模型'),
+          h('div', { className: 'hwb-row' }, h('span', { className: 'hwb-row-label' }, t('setup.siteDefaultModel')),
             h('div', { className: 'hwb-row-main' },
               // 只列**该站点**的模型：站点页的选择框里混进别的站点，等于把「这个站点
               // 用哪一支」这件事重新变成全局问题。
@@ -2746,21 +2770,21 @@ window.__ModuleLoader__.load({
                 disabled: pending || !modelBySite[settingsTab],
                 title: t('setup.clearSiteModel'),
                 onClick: () => saveSiteModel(settingsTab, ''),
-              }, '跟随主线'),
+              }, t('setup.followMain')),
               siteModelNotice && h('span', { className: 'hwb-hint' }, siteModelNotice))),
-          h('div', { className: 'hwb-row' }, h('span', { className: 'hwb-row-label' }, '主线落点'),
+          h('div', { className: 'hwb-row' }, h('span', { className: 'hwb-row-label' }, t('setup.mainLine')),
             h('div', { className: 'hwb-row-main' },
-              h('span', { className: 'hwb-hint' }, defaultModel ? defaultModel + ' · ' + currentModelName(defaultModel) : '（未设置）'),
+              h('span', { className: 'hwb-hint' }, defaultModel ? defaultModel + ' · ' + currentModelName(defaultModel) : t('setup.notSet')),
               h('button', {
                 disabled: pending || !models,
                 title: t('setup.pinMainModel'),
                 onClick: () => {
                   const hit = (models || []).find(m => String(m.siteId) === settingsTab && /:auto$/.test(m.id))
                     || (models || []).find(m => String(m.siteId) === settingsTab);
-                  if (!hit) { setSiteModelNotice('本站点没有可用模型，无法设为主线默认。'); return; }
+                  if (!hit) { setSiteModelNotice(t('setup.noModels')); return; }
                   saveSetting('defaultModel', hit.id, r => {
                     setDefaultModel(r.defaultModel || hit.id); setModelSaved(r.defaultModel || hit.id);
-                    setSiteModelNotice('主线默认已设为 ' + hit.id + '。');
+                    setSiteModelNotice(t('setup.mainSet') + hit.id + t('setup.period'));
                   });
                 },
               }, '用本站点作为主线默认'))),
@@ -2948,13 +2972,13 @@ window.__ModuleLoader__.load({
                   type: 'radio', name: 'hwb-prompt-transport', checked: promptTransport === 'attach', disabled: pending,
                   onChange: () => setPromptTransport('attach'),
                 }),
-                h('span', null, '附件投递')),
+                h('span', null, t('setup.deliverAttach'))),
               h('label', { className: 'hwb-consent', key: 'pt-inline', title: '正文逐字写进网页输入框（旧行为）' },
                 h('input', {
                   type: 'radio', name: 'hwb-prompt-transport', checked: promptTransport === 'inline', disabled: pending,
                   onChange: () => setPromptTransport('inline'),
                 }),
-                h('span', null, '纯文本')),
+                h('span', null, t('setup.deliverText'))),
               h('button', {
                 disabled: pending || promptTransport === promptTransportSaved,
                 onClick: () => saveSetting('promptTransport', promptTransport, r => {
