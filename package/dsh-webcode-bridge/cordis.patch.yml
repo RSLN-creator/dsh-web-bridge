@@ -104,8 +104,21 @@
             name: '@deepseek-ai/dsh-persona'
             config:
               suffix: Your working directory is {{cwd}}.
+              # 0.22.5（用户「webcode 模式提示词优化」）：在官方那句之后补**两句**，
+              # 每句都对应一条经真机取证的事实，且都放在**开头**（U 形曲线：模型对
+              # 开头与结尾最敏感，而此前唯一提到的地方在末尾协议段）。
+              #
+              # ① 「网页模型」这层身份此前**完全没写**：本模式与 standard 跑的是同一个
+              #    agent，但底层是网页聊天界面而不是 API —— 用户发出去的字与会话历史
+              #    都在那个网页里，模型据此才知道「不要假设自己有 service worker 式的
+              #    后台能力」「不要依赖跨会话记忆」。这是本模式相对 standard 最本质的
+              #    差异，之前只在协议段暗示。
+              # ② 传输事实（0.19.3 起的原句，措辞**逐字保留**）：调用只从**正文**解析，
+              #    留在 reasoning 里的调用永远不会被执行 —— 这是真机最顽固的失效形状
+              #    （护栏 ⑤ 钉住 parsed out of your visible reply text / never executed）。
               prefix: |-
                 You are a coding agent powered by the {{model}} model.
+                Your conversation runs on a web chat page: everything you write there is the conversation itself, and there is no background process you can rely on between turns.
                 Your tool calls are parsed out of your visible reply text and executed locally; a call that stays inside reasoning is never executed.
           - id: agent-instructions
             name: '@deepseek-ai/dsh-agent-instructions'
@@ -188,8 +201,17 @@
             config:
               - id: tool-subagent-control
                 name: '@deepseek-ai/dsh-tool-subagent-control'
-              - id: tool-subagent-list-agents
-                name: '@deepseek-ai/dsh-tool-subagent-control/list-agents'
+              # 0.22.5：`@deepseek-ai/dsh-tool-subagent-control/list-agents` 这一行**已删除**。
+              #
+              # 依据（实读装机包，不是猜）：DSH 0.2.2-rc.5 的
+              # `@deepseek-ai/dsh-tool-subagent-control/package.json` 的 exports 只有
+              # `.` / `./src/*` / `./package.json` / `./locale/*.json` —— **没有
+              # `./list-agents` 这个子路径**。而官方三个 preset（standard / ptc）
+              # 也都已经不再引用它（上游把它并进了主包）。
+              #
+              # 后果（修之前）：这一行在该版本上**装不起来**，而 `webcode-preset` 的
+              # ④ 早已把它点名为「包名很可能拼错」。它属于 long-term-issues #86
+              # 登记的那一类「官方改了、本模式没跟」的静默漂移。
               - id: tool-subagent
                 name: '@deepseek-ai/dsh-tool-subagent'
                 config:
@@ -210,3 +232,15 @@
               searchTimeoutMs: 60000
           - id: present
             name: '@deepseek-ai/dsh-tool-present'
+          # 0.22.5：官方 0.2.2 起 standard 新增的 Office 工具组（渲染/转换/重算文档）。
+          #
+          # 为什么**保留**而不是删（与本模式「按真实调用裁剪」的立场一致）：
+          # 裁剪的判据是 **本机真机读数**（`webcode-preset.test.mjs` 头注：303 份会话 /
+          # 23,636 次调用，`workflow` 与 `subagent_fork` 命中 0 次才被删）。这一行
+          # 是**新增行、没有读数**，按本模式已立的第二条口径——「减法要有读数背书，
+          # 新行没有读数就按 standard 原样保留」——它应当原样保留。
+          #
+          # 它确实注册模型可见工具，因此会占一点提示词预算；但那笔账要靠读数来结转，
+          # 不能靠「看着像是不常用」。
+          - id: tool-office
+            name: '@deepseek-ai/dsh-tool-office'

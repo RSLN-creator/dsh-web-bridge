@@ -94,17 +94,31 @@ const DISABLED_IN_STANDARD_ROWS = [
  */
 const PROVIDER_ROWS = ['workflow-ptc'];
 
-/** 必须留下的行（删多了就是静默砍能力）。 */
+/** 必须留下的行（删多了就是静默砍能力）。
+ *
+ * ⚠ 0.22.5：`tool-subagent-list-agents` 已从本清单移除，对应行也从 `cordis.patch.yml`
+ * 删除。依据是**实读装机包**：DSH 0.2.2-rc.5 的
+ * `@deepseek-ai/dsh-tool-subagent-control/package.json` 的 exports 只有
+ * `.` / `./src/*` / `./package.json` / `./locale/*.json`——**没有 `./list-agents`
+ * 子路径**，而官方 standard / ptc 也已不再引用它（上游并进了主包）。
+ *
+ * 这条正是本文件自己反复记的那类事故：**清单与事实各说一套**。此前 ④ 一直点名
+ * 「包名很可能拼错」，而 ③ 又把同一个包名钉成「必须留下」——两条断言互相矛盾，
+ * 谁先修谁绿。修法是让两份清单一起跟随事实，而不是改判据去迁就。
+ */
 const KEPT_ROWS = [
   'tool-bash', 'tool-pwsh', 'tool-fs', 'tool-fs-search', 'tool-jobs',
   'skill-filesystem', 'tool-skill', 'command-goal', 'tool-goal',
   'plan-mode', 'compaction-basic', 'command-compact', 'tool-result-pruner',
-  'tool-subagent-control', 'tool-subagent-list-agents', 'tool-subagent',
+  'tool-subagent-control', 'tool-subagent',
   'tool-ask-user', 'tool-todo', 'tool-web', 'present', 'persona', 'agent-instructions',
   // 官方 0.2.1-alpha.1 给 standard 新增的两行，本模式**原样保留**（0.19.68（10-08 轮））：
   // `time-context` 不注册任何工具（只注入当前时间/已用时长），`tool-schedule` 注册的四个
   // 提醒工具是宿主真有的 ⇒ 都不增加「误调不存在工具」的面，没有读数支持删除它们。
   'time-context', 'tool-schedule',
+  // 官方 0.2.2 起 standard 新增的 Office 工具组（0.22.5）：同样是「新增行、无读数」，
+  // 按同一口径原样保留。
+  'tool-office',
 ];
 
 /** 官方预设目录（找不到就跳过「包名必须来自官方」那一条，并在输出里说明）。 */

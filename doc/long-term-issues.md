@@ -98,7 +98,7 @@
 | 83 | **z.ai 国内站与地区弹窗：headed 跳 `zchat.z.ai`、headless root 新会话有「请切换至中国站点」全屏弹窗**（2026-10-19 登记，**未修**）—— 用户本轮澄清「**zchat.z.ai，国内网站是这个z.ai**」。真机只读读数（probe-report-2 §4 附带）：① **headed** 下打开 `chat.z.ai` 会**自动跳到 `https://zchat.z.ai/`**（中国站，origin 不同；页面显示「登录」入口），既有会话页 `/c/…` 不跳；② **headless** 下 root 新会话页会挂「**请切换至中国站点**…zchat.z.ai」**全屏弹窗遮罩**（`_modal-overlay`，+2~12s 持久，最上层命中该 overlay）。⇒ 两点影响：驱动 `providers.ZAI.origin` 固定 `chat.z.ai` 与国内实际使用站点的差异；地区弹窗会拦截点击（与 #81 同族遮罩）。本轮**不改 origin/路由**（零位移纪律）。**若要继续**：① 取 headed/headless 两种形态下跳转判定与登录态是否共享；② 评估 `providers.ZAI.origin` 改为国内站或加地区声明；③ 地区弹窗纳入 `WEB_UI_OVERLAY_BLOCKED` 的 kind 文案细分。 | 中 | 否 | `lib/providers.js`（ZAI origin）、`lib/browser-driver.js`（`overlayBlocksPoint`）、`.tmp/live-2026-10-19/probe-report-2.md`、`.tmp/live-2026-10-19/probe-wave2c.mjs` |
 | 84 | **kimi 站点忙提示是可关闭弹窗，但桥无 dismiss+重试路径**（2026-10-19 用户现场情报登记，**未修**）—— 用户经 live-verify 转达（2026-10-19 22:26）：「**kimi 的 `resource_exhausted` 弹窗『叉掉就能发送』！**」。当前行为：kimi 发送时站点返回 `resource_exhausted`（「和Kimi聊天的人太多了，订阅会员可进入优先队列」），解码器把原话交回驱动 ⇒ `site-verify` 记 **BLOCKED**（#62 口径正确）；但桥**没有**「检测可关闭弹窗 → 关闭 → 单次重试」的恢复路径（本轮协议也是零重试）。⇒ 这不是「站点硬性拒绝」的唯一形态，而是**可恢复的 UI 遮挡**（与 #81/#83 遮罩同族，区别是这个弹窗出现在发送后、且有 × 可关）。**若要做（下一轮，先取证再改）**：① 在有头窗口里让 kimi 复现该弹窗，采 DOM（弹窗容器/关闭按钮的真实选择器/文案）；② 设计「仅当可见弹窗文案命中 `聊天的人太多了|优先队列|resource_exhausted` 且存在可识别关闭控件」时才执行「记日志 → 关闭 → 单次重试」，其余一律不重试（保持风控红线）；③ 护栏：无弹窗/文案不命中/关闭控件不可辨识时**必须**维持原 BLOCKED，不得静默重试。**为什么本轮不做**：无弹窗 DOM 读数（不猜选择器）+ 时间盒 + 不为它单开变体消耗站点额度。 | 中 | 否 | `lib/browser-driver.js`（发送失败/弹窗检测）、`lib/challenge-heuristics.js`、`test-mock/site-verify.mjs`、用户原话见 `doc/progress.md` 2026-10-19 节 |
 | 85 | **原生面板（client.cjs）的 i18n 未做 —— 设置页双语只覆盖独立页**（2026-10-24 登记，**未修**）—— Issue #2「No english translation」的主交付落在独立设置页（0.22.2：zh 正本 + en 覆盖 + MSG 字典护栏）；但原生面板 `lib/client.cjs` 约 348 行用户可见中文串（卡片标签、药丸、统计条、确认弹窗、错误提示）未双语化。**为什么本轮不做**：client.cjs 经 `dsh.bundle.patch` 注入宿主 UI，本机没有 DSH web 真机渲染验证手段，盲改 300+ 串违反「没有真机读数就不写选择器」纪律 ⇒ 先独立页（可离线验证），面板后行。**若要做（先搭验证再改）**：① 先给 `client-render.test.mjs` 加「zh/en 字典键集相等」总判据（同 `settings-page-i18n` 的 MSG 平衡判据）；② 词典沿用设置页方案（唯一 `MSG` 字典，不许散落第二份），语言源优先宿主本地化信号；③ 顺序先低风险读数区后交互区，每步真机截图对读；④ **红线不动**：错误码本体（机读契约）与教学文本（协议真源，红线 3）不翻译，翻译只在展示层。 | 中 | 否 | `lib/client.cjs`、`test/client-render.test.mjs`、`lib/settings-page.js`（词典形状参照） |
-| 86 | **`webcode-preset` 与 shipped standard 漂移：官方新增 `tool-office` 行，本模式未跟随**（2026-11-25 登记，**未修**）—— `test/webcode-preset.test.mjs` 当前红，两条断言：① 官方 standard 有 `tool-office` 行，本模式三份清单（有意删/随之删/本就 disabled）都不含它；② `@deepseek-ai/dsh-tool-subagent-control/list-agents` 不在官方三预设里。**与本轮改动无关**：`git show HEAD:...client.cjs` 复跑同样失败。**为什么这条值得单独登记**：它是「官方新增行、本模式没跟」的守卫报出来的，不登记就会看起来像又一个红了几天的老问题。**若要修**：① 读 `reference/deepseek-harness` 的 shipped standard 确认 `tool-office` 是什么（**未读其作用，不猜**）；② 二选一并落成声明（跟随 / 加进「有意删」清单并写理由）；③ `list-agents` 同理确认子路径是否改了名；④ 修完先反向验证（回滚 → 必须变红）。与 `doc/ROADMAP.md` §六 F1「装完即可用」同族，但修复成本更低可先做。 | 中 | 否 | `test/webcode-preset.test.mjs`、`cordis.patch.yml`、`reference/deepseek-harness/packages/bundle` |
+| 86 | **`webcode-preset` 与 shipped standard 漂移：官方新增 `tool-office` 行，本模式未跟随**（2026-11-25 登记，**同日已修**）—— **修法见正文 #86 的「已修」段**：补 `tool-office`（按本模式「新行无读数照抄 standard」的口径保留）、删 `list-agents`（上游已并进主包，exports 无该子路径），并让 `KEPT_ROWS` 与差集清单一起跟随。挪回此前 `test/webcode-preset.test.mjs` 当前红，两条断言：① 官方 standard 有 `tool-office` 行，本模式三份清单（有意删/随之删/本就 disabled）都不含它；② `@deepseek-ai/dsh-tool-subagent-control/list-agents` 不在官方三预设里。**与本轮改动无关**：`git show HEAD:...client.cjs` 复跑同样失败。**为什么这条值得单独登记**：它是「官方新增行、本模式没跟」的守卫报出来的，不登记就会看起来像又一个红了几天的老问题。**若要修**：① 读 `reference/deepseek-harness` 的 shipped standard 确认 `tool-office` 是什么（**未读其作用，不猜**）；② 二选一并落成声明（跟随 / 加进「有意删」清单并写理由）；③ `list-agents` 同理确认子路径是否改了名；④ 修完先反向验证（回滚 → 必须变红）。与 `doc/ROADMAP.md` §六 F1「装完即可用」同族，但修复成本更低可先做。 | 中 | 否 | `test/webcode-preset.test.mjs`、`cordis.patch.yml`、`reference/deepseek-harness/packages/bundle` |
 
 > **一览表完整性（2026-09-16 修正；2026-09-26 补上闸门）**：本表此前**漏登记 #19 与 #20**（正文有、表里没有）。
 > 这两条都是可机检的登记错误，而当时没有任何闸门覆盖「正文条目 ↔ 表格条目」的一致性。
@@ -5533,7 +5533,28 @@ kimi 第 1 轮即被站点资源限制 BLOCKED 提前返回 ⇒ 无法区分「o
 
 ---
 
-## 86. **`webcode-preset` 与 shipped standard 漂移：官方新增 `tool-office` 行，本模式未跟随**（2026-11-25 登记，未修）
+## 86. **`webcode-preset` 与 shipped standard 漂移：官方新增 `tool-office` 行，本模式未跟随**（2026-11-25 登记，**同日已修**）
+
+### 已修（2026-11-25，0.22.5）
+
+两处漂移都按**实读装机包**修掉，`test/webcode-preset.test.mjs` **12/12 全绿**：
+
+1. **补 `tool-office`**。官方 0.2.2 起 standard 新增 `@deepseek-ai/dsh-tool-office`
+   （渲染/转换/重算文档）。按本模式已立的第二条口径——「减法要有读数背书，新行没有读数
+   就按 standard 原样保留」——原样保留，并写进 `KEPT_ROWS`。
+2. **删 `tool-subagent-list-agents`**。DSH 0.2.2-rc.5 的
+   `@deepseek-ai/dsh-tool-subagent-control/package.json` 的 exports 只有
+   `.` / `./src/*` / `./package.json` / `./locale/*.json`——**没有 `./list-agents`
+   子路径**，且官方 standard / ptc 都已不再引用它（上游并进了主包）。
+
+**这一条最值得记的不是结论，是它的形态**：`webcode-preset.test.mjs` 里 ③（`KEPT_ROWS`
+必须留在本模式里）与 ④（引用的包名必须出现在官方预设里）**互相矛盾**——同一个包名
+被 ③ 钉成「必须留下」、又被 ④ 点名「很可能拼错」。哪条先修都会让另一条红。修法不是
+改判据去迁就，而是让两份清单一起跟随事实（`cordis.patch.yml` 与 `KEPT_ROWS` 同改）。
+
+### 原登记内容（保留）
+
+### 现状与取证
 
 ### 现状与取证
 

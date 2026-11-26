@@ -47,6 +47,30 @@ Ui 统一风格艺术，简洁，dsh 风格」
   不再让用户在「页面打不开」的错误里猜。未读到状态时不显示（不把「未知」画成「没装」）。
 - 两个下载入口并存（右栏 + 独立设置页），互不替代。
 
+### 修复：webcode 模式的提示词补上「底层是网页」
+
+- preset-webcode 的 persona 此前只有官方那句 + 传输事实两句，**从未说明本模式跑在网页
+  聊天界面上**。补一句（放在开头，U 形曲线的高权重位）：
+  `Your conversation runs on a web chat page: everything you write there is the
+  conversation itself, and there is no background process you can rely on between turns.`
+- 官方那句与 0.19.3 起的传输事实两句**逐字保留**（护栏 ⑤ 钉住）。
+
+### 修复：`webcode-preset` 与官方 standard 的漂移（long-term-issues #86，同日修完）
+
+这是此前**唯一一个一直红的测试文件**（10/12），两条漂移都按实读装机包修掉：
+
+1. **补 `tool-office`** —— 官方 0.2.2 起 standard 新增（渲染/转换/重算文档）。按本模式
+   「减法要有读数背书，新行没有读数就照抄 standard」的口径原样保留。
+2. **删 `tool-subagent-list-agents`** —— 0.2.2-rc.5 的
+   `@deepseek-ai/dsh-tool-subagent-control/package.json` 的 exports 只有
+   `.` / `./src/*` / `./package.json` / `./locale/*.json`，**没有 `./list-agents`
+   子路径**；官方 standard / ptc 也都已不引用（上游并进了主包）。此前这一行在该版本上
+   **装不起来**。
+3. 同步 `KEPT_ROWS` —— 测试 ③（必须留下）与 ④（包名必须存在于官方）此前**互相矛盾**：
+   同一个包名被 ③ 钉成「必须留下」、被 ④ 点名「很可能拼错」。现在两份清单一起跟随事实。
+
+`webcode-preset.test.mjs` **12/12**；全量 **130 个测试文件全部通过**。
+
 ### 护栏
 
 - `client-render.test.mjs` +1（连接态优先于登录态，含反向判据），**60/60**
@@ -54,7 +78,7 @@ Ui 统一风格艺术，简洁，dsh 风格」
 - `rebuild-fresh-landing.test.mjs` 新增 3 项（含参数顺序校验）
 - `browser-ready.test.mjs` 新增 3 项
 - 三条新护栏**都做了反向验证**（改回旧写法 → 必须变红）
-- 全量 130 个测试文件：129 通过；1 个既有失败（`webcode-preset`，HEAD 上同样红）
+- 全量 130 个测试文件：**全部通过**（含 `webcode-preset` 12/12，见上一节）
 
 ### 未完成（如实）
 
