@@ -149,3 +149,26 @@ test('★ 0.22.5 F4 每一处 t(...) 的键都必须在词典里（否则界面�
       '这些键被 t() 引用了但词典里没有——界面上会原样显示成 ⟨key⟩：\n  ' + missing.join('\n  '));
   });
 });
+
+test('★ 0.22.5 F4 词典不得有重复键（重复定义会让前一条静默失效）', () => {
+  // 这条防的是**迁移工具自己的缺陷**：工具插入新词条时只做了「本批去重」，
+  // 没查「词典里是否已有」。同一个键在多批里被引用时就会插两次——
+  // 而 JS 对象字面量里重复键**不报错**，只让前一条静默失效，
+  // 结果就是「某句翻译改了但界面没变」。实测一次积了 19 组重复。
+  return import('node:fs').then(({ readFileSync }) => {
+    // ① 参考词典：`  'key': { zh…`
+    const canon = readFileSync(new URL('../lib/panel-i18n.js', import.meta.url), 'utf8');
+    const ck = [...canon.matchAll(/^\s{2}'([a-z][\w.]*)':\s*\{/gm)].map((m) => m[1]);
+    const cdup = ck.filter((k, i) => ck.indexOf(k) !== i);
+    assert.deepEqual([...new Set(cdup)], [], 'panel-i18n.js 有重复键：\n  ' + [...new Set(cdup)].join('\n  '));
+
+    // ② 内联词典：`      'key': [zh, en]`
+    const client = readFileSync(new URL('../lib/client.cjs', import.meta.url), 'utf8');
+    const ik = [...client.matchAll(/^\s{6}'([a-z][\w.]*)':\s*\[/gm)].map((m) => m[1]);
+    const idup = ik.filter((k, i) => ik.indexOf(k) !== i);
+    assert.deepEqual([...new Set(idup)], [], 'client.cjs 内联词典有重复键：\n  ' + [...new Set(idup)].join('\n  '));
+
+    // ③ 两边条数必须相同（前面那条键集相等已查，这里再确认没有「一边插了两次」）。
+    assert.equal(ik.length, ck.length, `两边条数不等：内联 ${ik.length} / 参考 ${ck.length}`);
+  });
+});

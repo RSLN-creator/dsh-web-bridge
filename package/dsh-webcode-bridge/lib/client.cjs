@@ -184,25 +184,19 @@ window.__ModuleLoader__.load({
     /** 词条内联副本（键集必须与 lib/panel-i18n.js 的 PANEL_MSG 相等，护栏钉住）。 */
     const MSG = {
       'common.retry': ['重试', 'Retry'],
-      'common.cancel': ['取消', 'Cancel'],
-      'common.close': ['关闭', 'Close'],
       'common.refresh': ['刷新', 'Refresh'],
-      'common.loading': ['加载中…', 'Loading…'],
       'common.unknown': ['未知', 'Unknown'],
       'common.detect': ['检测', 'Detect'],
       'conn.connecting': ['未连接', 'Not connected'],
       'conn.loading': ['加载中', 'Loading'],
       'conn.down': ['网络不可达', 'Network unreachable'],
       'conn.blocked': ['被拦截', 'Blocked by site'],
-      'conn.error': ['连接失败', 'Connection failed'],
-      'login.checking': ['待检查', 'Not checked'],
       'login.uncertain': ['待确认', 'Unconfirmed'],
       'login.out': ['未登录', 'Signed out'],
       'login.in': ['已登录', 'Signed in'],
       'login.inCached': ['已登录(缓存)', 'Signed in (cached)'],
       'login.inUnverified': ['已登录(未核验)', 'Signed in (unverified)'],
       'toolbar.refreshPage': ['刷新当前站点网页（重新加载镜像页面）', 'Reload this site\u2019s page (reload the mirror)'],
-      'toolbar.refreshAria': ['刷新右侧网页', 'Reload the page on the right'],
       'toolbar.openWindow': ['在独立窗口中打开真实网页', 'Open the real page in a separate window'],
       'toolbar.closeWindow': ['收起独立窗口（回到无头运行）', 'Close the separate window (back to headless)'],
       'toolbar.switching': ['切换中', 'Switching'],
@@ -210,15 +204,32 @@ window.__ModuleLoader__.load({
       'browser.download': ['下载浏览器', 'Download browser'],
       'browser.downloading': ['下载中…（约 150 MB，请勿关闭）', 'Downloading… (~150 MB, keep this page open)'],
       'browser.recheck': ['重新检测', 'Check again'],
-      'wait.title': ['等待统计', 'Wait statistics'],
-      'wait.none': ['本会话尚无等待记录。', 'No waits recorded in this session yet.'],
       'wait.loading': ['等待统计加载中…', 'Loading wait statistics…'],
       'wait.unreadable': ['等待统计读不到：', 'Cannot read wait statistics: '],
       'wait.unreadableNote': ['（这行不代表「没有等待」，只是读不到）', '(this line means cannot read, not no waits)'],
       'wait.scope': ['口径：只统计发送前的主动等待，不含模型思考与生成耗时（与输入框底下的药丸同源）。', 'Scope: only the active wait before sending; model thinking and generation are excluded (same source as the pill under the composer).'],
-      'wait.noCalls': ['尚无调用记录（完成一次生成后此处显示实测速度）', 'No calls yet (measured speed appears after one generation)'],
       'wait.firstCall': ['首次网页调用完成后显示实测数据', 'Measured data appears after the first web call'],
       'wait.noneShort': ['暂无记录', 'No records'],
+      'detect.notYet': ["检测完成：待检查（该站点尚未打开过——点「独立窗口」打开一次后再检测）", "Detection done: nothing to check yet (open the site once via the separate window, then detect again)"],
+      'import.failed': ["导入失败：", "Import failed: "],
+      'import.ok': ["已导入本机登录态", "Local sign-in imported"],
+      'import.stillOut': ["已导入，但该站点仍未登录（本机 Edge 里可能也没登录；", "Imported, but the site is still signed out (you may not be signed in on your local Edge either; "],
+      'import.appBound': ["Edge 128+ 的 app-bound 加密 cookie 无法跨 profile 使用，这不是桥的 bug）", "Edge 128+ app-bound encrypted cookies cannot be used across profiles — this is not a bug in the bridge)"],
+      'import.source': ["；来源 ", "; source "],
+      'window.alreadyOpen': ["窗口已存在——已聚焦弹到最前", "The window already exists — focused and brought to the front"],
+      'window.closed': ["独立窗口已收起，回到无头运行", "The separate window is closed; back to headless"],
+      'window.opened': ["独立窗口已打开（与桥共用登录态）", "Separate window opened (shares the bridge's sign-in)"],
+      'account.deleteFailed': ["删除失败：", "Delete failed: "],
+      'account.deletedFull': ["已删除该账户：槽设置、本机 profile 与会话记录都已清掉", "Account deleted: slot settings, local profile and conversation records all cleared"],
+      'account.deletedPartial': ["已清空该账户的本机数据（默认槽保留，不会从列表里消失）", "The account's local data was cleared (the default slot stays and remains in the list)"],
+      'site.loading': ["站点状态加载中…（中继未启动时不可用）", "Loading site status… (unavailable while the relay is not running)"],
+      'health.ok': ["正常", "Healthy"],
+      'health.sessionLostPrefix': ["会话已失效 ", "Session lost "],
+      'health.sessionLostSuffix': [" 次", " times"],
+      'health.loginDead': ["登录已失效", "Sign-in expired"],
+      'login.checking': ["待检查", "Not checked"],
+      'conn.error': ["连接失败", "Connection failed"],
+      'account.selected': ["已选中该账户，后续会话将使用它", "Account selected; subsequent conversations will use it"],
       'sub.sessionSection': ["会话与子代理", "Sessions and subagents"],
       'sub.webSession': ["子代理网页会话", "Subagent web session"],
       'sub.own': ["独立（推荐）：每个子代理一个新对话", "Separate (recommended): one new conversation per subagent"],
@@ -245,14 +256,10 @@ window.__ModuleLoader__.load({
       'tools.summaryOn': ["网页会话注入了工具调用教学：网页模型可提议调用本机工具，执行与审批仍在 DSH。", "Tool-calling instructions are injected into the web conversation: the web model may propose local tool calls; execution and approval stay in DSH."],
       'tools.summaryOff': ["纯网页会话：网页模型只收到你的原话，与浏览器一致；不注入任何提示词，不回放任何调用。", "Pure web session: the web model receives exactly your words, matching the browser; no prompt injection and no call replay."],
       'setup.sendGapGlobal': ["发送间隔（全局）", "Send gap (global)"],
-      'setup.sendGap': ["发送间隔", "Send gap"],
       'setup.secondsSuffix': [" 秒", " s"],
-      'setup.custom': ["自定义…", "Custom…"],
       'setup.savedNextSend': ["已保存。下一次发送起生效。", "Saved. Takes effect on the next send."],
-      'common.save': ["保存", "Save"],
       'setup.gapBasis': ["间隔基准", "Gap basis"],
       'setup.promptDelivery': ["提示词投递", "Prompt delivery"],
-      'setup.transport': ["投递形态", "Delivery mode"],
       'setup.savedNextTurn': ["已保存。下一轮起生效。", "Saved. Takes effect from the next turn."],
       'setup.speedAndWait': ["速度与等待", "Speed and waiting"],
       'update.onGithub': ["GitHub Releases 上也是", "GitHub Releases also has"],
@@ -260,13 +267,9 @@ window.__ModuleLoader__.load({
       'site.accountStatus': [" 账户状态：", " account status: "],
       'site.gapSection': [" 的排队间隔", " — send pacing"],
       'site.transportSection': [" 的投递形态", " — delivery mode"],
-      'setup.followGlobal': ["跟随全局", "Follow global"],
-      'setup.deliverAttach': ["附件投递", "Attachment"],
-      'setup.deliverText': ["纯文本", "Plain text"],
       'site.modelSection': [" 的模型", " — models"],
       'site.useAsMain': ["用本站点作为主线默认", "Use this site as the main line"],
       'site.firstPromptSection': [" 的首轮提示词", " — first-turn prompt"],
-      'tools.label': ["本地工具调用", "Local tool calling"],
       'site.thinkOverride': ["深度思考（本站覆盖）", "Deep thinking (site override)"],
       'site.thinkOverrideNote': ["本站档优先；与上方全局设置是两条独立配置", "The site value wins; it is a separate setting from the global one above"],
       'site.taskMode': ["任务模式", "Task mode"],
@@ -301,7 +304,6 @@ window.__ModuleLoader__.load({
       'common.saveFailed': ["保存失败", "Save failed"],
       'search.label': ["联网搜索", "Web search"],
       'search.confirmBody': ["开启后，桥会在下一次发送前点击网页的联网搜索开关并回读确认。你的问题与搜索内容会经站点与搜索引擎处理——比纯网页对话多一份外发。", "When on, the bridge clicks the site's web-search toggle before the next send and reads it back. Your question and the search terms are processed by the site and a search engine — one extra outbound path compared with plain web chat."],
-      'tools.confirmTitle': ["开启本地工具调用", "Turn on local tool calling"],
       'tools.dialogRisk': ["注入内容对站点可见；与浏览器原样对话相比，被站点识别为自动化的面会变宽。", "The injected text is visible to the site; compared with a plain browser conversation this widens the surface for being flagged as automation."],
       'net.emptyResponse': ["响应为空", "Empty response"],
       'source.service': ["来源：AgentTeams 服务", "Source: AgentTeams service"],
@@ -348,7 +350,6 @@ window.__ModuleLoader__.load({
       'common.saved': ["已保存。", "Saved."],
       'prompt.globalPlaceholder': ["例如：始终保持工具调用格式；回答简洁；先读文件再下结论。", "e.g. Always keep the tool-call format; answer concisely; read files before concluding."],
       'models.loading': ["加载模型目录…", "Loading model catalog…"],
-      'common.view': ["查看", "View"],
       'prompt.loadingFirst': ["加载首轮提示词…", "Loading the first-turn prompt…"],
       'promptFile.missing': ["该站点的提示词文件还没生成——发送第一条消息后自动落盘。", "This site's prompt file is not written yet — it lands after the first message is sent."],
       'promptFile.storeOff': ["提示词落盘已被显式关闭（WEBCODE_PROMPT_STORE_DIR=off）。", "Prompt persistence is explicitly disabled (WEBCODE_PROMPT_STORE_DIR=off)."],
@@ -1799,7 +1800,7 @@ window.__ModuleLoader__.load({
             tone: d.loggedIn === null ? 'idle' : null,
             text: d.loggedIn === true ? t('detect.in')
               : d.loggedIn === false ? t('detect.out')
-                : '检测完成：待检查（该站点尚未打开过——点「独立窗口」打开一次后再检测）',
+                : t('detect.notYet'),
           });
         }
         setBusySite(null);
@@ -1811,15 +1812,15 @@ window.__ModuleLoader__.load({
         // 桥（真机 2026-09-13：桥 profile 里除 deepseek 外没有任何站点 cookie）。
         setBusySite(sid); setResult(sid, null);
         const r = await apiSoft('session-import', { ...siteSlot(sid) }, 180000);
-        if (!r.ok) setResult(sid, { ok: false, text: '导入失败：' + r.error });
+        if (!r.ok) setResult(sid, { ok: false, text: t('import.failed') + r.error });
         else {
           const d = r.data;
           setResult(sid, {
             ok: d.loggedIn === true,
-            text: (d.loggedIn === true ? '已导入本机登录态'
-              : '已导入，但该站点仍未登录（本机 Edge 里可能也没登录；'
-                + 'Edge 128+ 的 app-bound 加密 cookie 无法跨 profile 使用，这不是桥的 bug）')
-              + '；来源 ' + (d.sourceProfileDir || ''),
+            text: (d.loggedIn === true ? t('import.ok')
+              : t('import.stillOut')
+                + t('import.appBound'))
+              + t('import.source') + (d.sourceProfileDir || ''),
           });
         }
         setBusySite(null);
@@ -1830,8 +1831,8 @@ window.__ModuleLoader__.load({
         const isOpen = !!winSites[sid]?.open;   // sid 是 accountKey，与服务端 windows 键一致
         const r = await apiSoft('window', { ...siteSlot(sid), action: isOpen ? 'close' : 'open' }, 120000);
         if (!r.ok) setResult(sid, { ok: false, text: r.error });
-        else if (r.data?.alreadyOpen) setResult(sid, { ok: true, text: '窗口已存在——已聚焦弹到最前' });
-        else setResult(sid, { ok: true, text: isOpen ? '独立窗口已收起，回到无头运行' : '独立窗口已打开（与桥共用登录态）' });
+        else if (r.data?.alreadyOpen) setResult(sid, { ok: true, text: t('window.alreadyOpen') });
+        else setResult(sid, { ok: true, text: isOpen ? t('window.closed') : t('window.opened') });
         setBusySite(null);
         await refreshWins();
         await onRefresh?.();
@@ -1860,7 +1861,7 @@ window.__ModuleLoader__.load({
         setConfirming(null);
         setBusySite(s.accountKey); setResult(s.accountKey, null);
         const r = await apiSoft('account-remove', { ...siteSlot(s.accountKey) }, 60000);
-        if (!r.ok) setResult(s.accountKey, { ok: false, text: '删除失败：' + r.error });
+        if (!r.ok) setResult(s.accountKey, { ok: false, text: t('account.deleteFailed') + r.error });
         else {
           // 被删掉的账户如果正是「本会话选中的那个」，选中态必须一起清掉——
           // 留着会把「已选中」指向一个已经不存在的槽（下一次连接就报未知账户）。
@@ -1868,14 +1869,14 @@ window.__ModuleLoader__.load({
           setResult(s.accountKey, {
             ok: true,
             text: r.data?.slotRemoved
-              ? '已删除该账户：槽设置、本机 profile 与会话记录都已清掉'
-              : '已清空该账户的本机数据（默认槽保留，不会从列表里消失）',
+              ? t('account.deletedFull')
+              : t('account.deletedPartial'),
           });
         }
         setBusySite(null);
         await onRefresh?.();
       }
-      if (!list.length) return h('p', { className: 'hwb-hint' }, '站点状态加载中…（中继未启动时不可用）');
+      if (!list.length) return h('p', { className: 'hwb-hint' }, t('site.loading'));
       /**
        * 状态环：三态，颜色只是**加强**而非唯一载体（`aria-label` + `title` +
        * 可见文本三者都要能读出状态）。
@@ -1896,9 +1897,9 @@ window.__ModuleLoader__.load({
       };
       const ringText = (s) => {
         const r = ringOf(s);
-        return r === 'ok' ? '正常' : r === 'dead'
-          ? (s.sessionLostCount > 0 ? '会话已失效 ' + s.sessionLostCount + ' 次' : '登录已失效')
-          : '待检查';
+        return r === 'ok' ? t('health.ok') : r === 'dead'
+          ? (s.sessionLostCount > 0 ? t('health.sessionLostPrefix') + s.sessionLostCount + t('health.sessionLostSuffix') : t('health.loginDead'))
+          : t('login.checking');
       };
       /**
        * 点心选账户：把该账户**接上**（选中态 + 真实连接）。
@@ -1914,8 +1915,8 @@ window.__ModuleLoader__.load({
         setPicked(p => (p === s.accountKey ? null : s.accountKey));
         setBusySite(s.accountKey); setResult(s.accountKey, null);
         const r = await apiSoft('connect', { ...siteSlot(s.accountKey) }, 90000);
-        if (!r.ok) setResult(s.accountKey, { ok: false, text: '连接失败：' + r.error });
-        else setResult(s.accountKey, { ok: true, text: '已选中该账户，后续会话将使用它' });
+        if (!r.ok) setResult(s.accountKey, { ok: false, text: t('conn.error') + '：' + r.error });
+        else setResult(s.accountKey, { ok: true, text: t('account.selected') });
         setBusySite(null);
       }
       return h('div', { className: 'hwb-sites' },

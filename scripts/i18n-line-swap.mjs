@@ -60,9 +60,23 @@ for (const e of entries) {
 }
 
 // 同步词典（去重）
+//
+// ⚠ 除了「本批去重」，还必须**排除词典里已有的键**——第一版漏了这一步，于是同一键
+// 在多批里被引用时会插两次。JS 对象字面量里重复键**不报错**，只让前一条静默失效，
+// 结果是「某句翻译改了但界面没变」。实测一次积了 19 组重复
+//（护栏已补在 panel-i18n.test「词典不得有重复键」）。
+const existingKeys = (() => {
+  try {
+    const src = fs.readFileSync(CLIENT, 'utf8');
+    return new Set([...src.matchAll(/^\s{6}'([a-z][\w.]*)':\s*\[/gm)].map((m) => m[1]));
+  } catch { return new Set(); }
+})();
 const uniq = [];
 const seen = new Set();
-for (const d of dictItems) if (!seen.has(d.key)) { seen.add(d.key); uniq.push(d); }
+for (const d of dictItems) {
+  if (seen.has(d.key) || existingKeys.has(d.key)) continue;
+  seen.add(d.key); uniq.push(d);
+}
 
 if (!dry && ok.length) {
   const INLINE_ANCHOR = "      'wait.noneShort': ['暂无记录', 'No records'],";
