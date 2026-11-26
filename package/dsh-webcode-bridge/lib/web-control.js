@@ -714,10 +714,28 @@ export function createWebControl(deps = {}) {
       relay: relay ? (({ running, consent, consentPersistent, requireConsent, busy, queueLength, activeRequests, lastError, metrics }) => ({
         running, consent, consentPersistent, requireConsent, busy, queueLength, activeRequests, lastError, metrics,
       }))(relay.status()) : null,
-      driver: relay?.config?.driverStatus?.() ?? (driver ? (({ running, busy, loggedIn, needLogin, selectedModel, lastTurn, profileDir, conversations, recoveredTurns, lastRecovered, lastEndReason, lastTimeoutScene, sessionLostCount, lastSessionLost, sessionSlot, sessionCursorInvalidations, sessionSwitchNotices, freshReasons, attachTransport, attachProbe, promptTransport }) => ({
+      driver: relay?.config?.driverStatus?.() ?? (driver ? (({ running, busy, loggedIn, needLogin, selectedModel, lastTurn, profileDir, conversations, recoveredTurns, lastRecovered, lastEndReason, lastTimeoutScene, sessionLostCount, lastSessionLost, sessionSlot, sessionCursorInvalidations, sessionSwitchNotices, freshReasons, attachTransport, attachProbe, promptTransport, deliveryTrace, thinkingOnlyTurns, lastStalledSettle, lastActivityAt, domReplyChars }) => ({
         running, busy, loggedIn, needLogin, selectedModel, profileDir,
         conversationCount: conversations ? Object.keys(conversations).length : 0,
         lastTurn: lastTurn ? { sessionId: lastTurn.sessionId, at: lastTurn.at } : null,
+        // 0.22.5：**这五个观测位此前在这条入口上被漏掉了**（真缺陷，不是文档问题）。
+        //
+        // 症状链：`WEB_NO_PROGRESS` 的报错文本写着「详见 status().deliveryTrace」，
+        // 而 `browser-driver.js` 的 `status()` 确实产出了它（L1969）——但本文件的
+        // 解构白名单没把它列进来，于是：
+        //   · 走 relay 的入口（`driverStatus()`）**有**这个字段；
+        //   · 走兜底入口（无 relay 的独立启动 / 部分测试桩）**没有**。
+        // 用户按报错指引去 `GET /__webcode/status` 查，看到的是 `undefined`——
+        // 报错把排查方向指到了一个空处。同族的 `thinkingOnlyTurns` /
+        // `lastStalledSettle` / `lastActivityAt` / `domReplyChars` 一起补上：
+        // 它们同样是「网页有回复、桥没收到」那一族症状的现场读数。
+        //
+        // 判据：`test/status-field-parity.test.mjs` 钉住「两个入口的字段集必须相等」。
+        deliveryTrace: deliveryTrace ?? null,
+        thinkingOnlyTurns: thinkingOnlyTurns ?? 0,
+        lastStalledSettle: lastStalledSettle ?? null,
+        lastActivityAt: lastActivityAt ?? null,
+        domReplyChars: domReplyChars ?? null,
         // T1（0.16.4）：会话连续性的两枚只读读数也必须在**两个入口**上都在——
         // 面板要回答「这个会话有没有落到同一个网页会话上 / 是谁把游标清了」，
         // 缺一枚就会把「读不到」显示成「没发生」（本文件反复吃过这个亏）。

@@ -186,6 +186,13 @@ window.__ModuleLoader__.load({
       'browser.recheck': ['重新检测', 'Check again'],
       'wait.title': ['等待统计', 'Wait statistics'],
       'wait.none': ['本会话尚无等待记录。', 'No waits recorded in this session yet.'],
+      'wait.loading': ['等待统计加载中…', 'Loading wait statistics…'],
+      'wait.unreadable': ['等待统计读不到：', 'Cannot read wait statistics: '],
+      'wait.unreadableNote': ['（这行不代表「没有等待」，只是读不到）', '(this line means cannot read, not no waits)'],
+      'wait.scope': ['口径：只统计发送前的主动等待，不含模型思考与生成耗时（与输入框底下的药丸同源）。', 'Scope: only the active wait before sending; model thinking and generation are excluded (same source as the pill under the composer).'],
+      'wait.noCalls': ['尚无调用记录（完成一次生成后此处显示实测速度）', 'No calls yet (measured speed appears after one generation)'],
+      'wait.firstCall': ['首次网页调用完成后显示实测数据', 'Measured data appears after the first web call'],
+      'wait.noneShort': ['暂无记录', 'No records'],
     };
     /**
      * 取词条。**缺键时回落成可见占位**而不是空串——空串会让「漏翻」看起来像
@@ -580,17 +587,17 @@ window.__ModuleLoader__.load({
           ? h('dl', { className: 'hwb-stat-grid' },
             rows.map(r => h('div', { key: r.label, className: 'hwb-stat-row' },
               h('dt', null, r.label), h('dd', null, r.value))))
-          : h('p', { className: 'hwb-stat-empty' }, '暂无记录'));
+          : h('p', { className: 'hwb-stat-empty' }, t('wait.noneShort')));
       if (error) {
         return h('div', { className: 'hwb-stats' },
-          h('p', { className: 'hwb-hint bad' }, '等待统计读不到：' + error + '（这行不代表「没有等待」，只是读不到）'));
+          h('p', { className: 'hwb-hint bad' }, t('wait.unreadable') + error + t('wait.unreadableNote')));
       }
-      if (!data) return h('div', { className: 'hwb-stats' }, h('p', { className: 'hwb-hint' }, '等待统计加载中…'));
+      if (!data) return h('div', { className: 'hwb-stats' }, h('p', { className: 'hwb-hint' }, t('wait.loading')));
       return h('div', { className: 'hwb-stats' },
         h('div', { className: 'hwb-stat-cols' },
           blocks.map((b, i) => h(React.Fragment, { key: b.title || i },
             block(b.title, Array.isArray(b.rows) ? b.rows : [], i === 0 ? 'live' : '')))),
-        h('p', { className: 'hwb-hint' }, '口径：只统计发送前的主动等待，不含模型思考与生成耗时（与输入框底下的药丸同源）。'));
+        h('p', { className: 'hwb-hint' }, t('wait.scope')));
     }
 
     // ---- 0.16.18：官方 dock 行的适配（**旧实现已失效，这里说清为什么**）---------

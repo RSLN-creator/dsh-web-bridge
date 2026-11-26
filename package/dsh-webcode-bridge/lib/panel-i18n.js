@@ -73,6 +73,13 @@ export const PANEL_MSG = Object.freeze({
   // —— 等待统计 ——
   'wait.title': { zh: '等待统计', en: 'Wait statistics' },
   'wait.none': { zh: '本会话尚无等待记录。', en: 'No waits recorded in this session yet.' },
+  'wait.loading': { zh: '等待统计加载中…', en: 'Loading wait statistics…' },
+  'wait.unreadable': { zh: '等待统计读不到：', en: 'Cannot read wait statistics: ' },
+  'wait.unreadableNote': { zh: '（这行不代表「没有等待」，只是读不到）', en: '(this line means cannot read, not no waits)' },
+  'wait.scope': { zh: '口径：只统计发送前的主动等待，不含模型思考与生成耗时（与输入框底下的药丸同源）。', en: 'Scope: only the active wait before sending; model thinking and generation are excluded (same source as the pill under the composer).' },
+  'wait.noCalls': { zh: '尚无调用记录（完成一次生成后此处显示实测速度）', en: 'No calls yet (measured speed appears after one generation)' },
+  'wait.firstCall': { zh: '首次网页调用完成后显示实测数据', en: 'Measured data appears after the first web call' },
+  'wait.noneShort': { zh: '暂无记录', en: 'No records' },
 });
 
 /** 支持的语言标签。与独立设置页同一套（`webcode-settings-lang` 存的就是这两个值）。 */
