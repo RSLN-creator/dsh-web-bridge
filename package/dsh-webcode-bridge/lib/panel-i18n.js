@@ -80,6 +80,19 @@ export const PANEL_MSG = Object.freeze({
   'wait.noCalls': { zh: '尚无调用记录（完成一次生成后此处显示实测速度）', en: 'No calls yet (measured speed appears after one generation)' },
   'wait.firstCall': { zh: '首次网页调用完成后显示实测数据', en: 'Measured data appears after the first web call' },
   'wait.noneShort': { zh: '暂无记录', en: 'No records' },
+  'toolbar.refreshAria': { zh: "刷新右侧网页", en: "Reload the page on the right" },
+  'toolbar.openInBridgeAria': { zh: "在桥自带的浏览器窗口打开并登录", en: "Open and sign in inside the bridge's own window" },
+  'toolbar.splitAria': { zh: "在新面板中打开", en: "Open in a new pane" },
+  'toolbar.floatAria': { zh: "打开为浮动面板", en: "Open as a floating panel" },
+  'setup.openGithub': { zh: "在 GitHub 打开项目主页（新标签）", en: "Open the project home page on GitHub (new tab)" },
+  'setup.siteGapTitle': { zh: "该站点两次发送之间的最小间隔（毫秒）", en: "Minimum gap between two sends to this site (ms)" },
+  'setup.clearSiteGap': { zh: "删除该站点的覆盖，回落到上面的全局间隔", en: "Remove this site's override and fall back to the global gap above" },
+  'setup.followMainModel': { zh: "跟随主线默认模型", en: "Follow the main-line default model" },
+  'setup.clearSiteModel': { zh: "删除本网站的覆盖，回落到上面的主线默认模型", en: "Remove this site's override and fall back to the main-line default model above" },
+  'setup.pinMainModel': { zh: "把主线默认模型设为本站点的默认模型", en: "Make the main-line default model this site's default" },
+  'setup.siteThinkTitle': { zh: "本站点专用：优先于上方全局「深度思考」；「跟随全局」= 不覆盖（删除本站键）", en: "Site-specific: overrides the global Deep thinking above; follow-global means no override (the site key is deleted)" },
+  'setup.glmModeTitle': { zh: "GLM 工具选择器的任务模式（真机读数：任务/研究报告/PPT制作/数据分析）；默认不改变网页", en: "Task mode for GLM's tool picker (measured: task/report/PPT/data analysis); the page is left untouched by default" },
+  'setup.msUnit': { zh: "毫秒", en: "ms" },
 });
 
 /** 支持的语言标签。与独立设置页同一套（`webcode-settings-lang` 存的就是这两个值）。 */

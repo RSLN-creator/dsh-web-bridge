@@ -193,6 +193,19 @@ window.__ModuleLoader__.load({
       'wait.noCalls': ['尚无调用记录（完成一次生成后此处显示实测速度）', 'No calls yet (measured speed appears after one generation)'],
       'wait.firstCall': ['首次网页调用完成后显示实测数据', 'Measured data appears after the first web call'],
       'wait.noneShort': ['暂无记录', 'No records'],
+      'toolbar.refreshAria': ["刷新右侧网页", "Reload the page on the right"],
+      'toolbar.openInBridgeAria': ["在桥自带的浏览器窗口打开并登录", "Open and sign in inside the bridge's own window"],
+      'toolbar.splitAria': ["在新面板中打开", "Open in a new pane"],
+      'toolbar.floatAria': ["打开为浮动面板", "Open as a floating panel"],
+      'setup.openGithub': ["在 GitHub 打开项目主页（新标签）", "Open the project home page on GitHub (new tab)"],
+      'setup.siteGapTitle': ["该站点两次发送之间的最小间隔（毫秒）", "Minimum gap between two sends to this site (ms)"],
+      'setup.clearSiteGap': ["删除该站点的覆盖，回落到上面的全局间隔", "Remove this site's override and fall back to the global gap above"],
+      'setup.followMainModel': ["跟随主线默认模型", "Follow the main-line default model"],
+      'setup.clearSiteModel': ["删除本网站的覆盖，回落到上面的主线默认模型", "Remove this site's override and fall back to the main-line default model above"],
+      'setup.pinMainModel': ["把主线默认模型设为本站点的默认模型", "Make the main-line default model this site's default"],
+      'setup.siteThinkTitle': ["本站点专用：优先于上方全局「深度思考」；「跟随全局」= 不覆盖（删除本站键）", "Site-specific: overrides the global Deep thinking above; follow-global means no override (the site key is deleted)"],
+      'setup.glmModeTitle': ["GLM 工具选择器的任务模式（真机读数：任务/研究报告/PPT制作/数据分析）；默认不改变网页", "Task mode for GLM's tool picker (measured: task/report/PPT/data analysis); the page is left untouched by default"],
+      'setup.msUnit': ["毫秒", "ms"],
     };
     /**
      * 取词条。**缺键时回落成可见占位**而不是空串——空串会让「漏翻」看起来像
@@ -2480,7 +2493,7 @@ window.__ModuleLoader__.load({
               className: 'hwb-repo-link',
               href: 'https://github.com/RSLN-creator/dsh-web-bridge',
               target: '_blank', rel: 'noreferrer noopener',
-              title: '在 GitHub 打开项目主页（新标签）',
+              title: t('setup.openGithub'),
             }, 'GitHub'))),
         // 更新结果 / 重启提醒。**必须显眼**：装完不重启 = 等于没装，
         // 这是本项目的第一号踩坑，而重启会终止在跑的会话，因此只能由用户手动做。
@@ -2580,7 +2593,7 @@ window.__ModuleLoader__.load({
                   type: 'number', className: 'hwb-model-select', style: { maxWidth: '130px' },
                   min: 0, max: 600000, step: 500,
                   value: draft, disabled: pending,
-                  title: '该站点两次发送之间的最小间隔（毫秒）',
+                  title: t('setup.siteGapTitle'),
                   onChange: e => setSlotGaps(p => ({ ...p, [settingsTab]: Math.min(600000, Math.max(0, Math.round(Number(e.target.value) || 0))) })),
                 }),
                 h('button', {
@@ -2589,7 +2602,7 @@ window.__ModuleLoader__.load({
                 }, '保存'),
                 cur !== null && h('button', {
                   disabled: pending,
-                  title: '删除该站点的覆盖，回落到上面的全局间隔',
+                  title: t('setup.clearSiteGap'),
                   onClick: () => clearSlotGap(settingsTab),
                 }, '跟随全局'),
                 slotGapNotice && h('span', { className: 'hwb-hint' }, slotGapNotice))),
@@ -2669,12 +2682,12 @@ window.__ModuleLoader__.load({
                 models: models ? models.filter(m => String(m.siteId) === settingsTab) : null,
                 value: modelBySite[settingsTab] || '',
                 disabled: pending,
-                placeholder: '跟随主线默认模型',
+                placeholder: t('setup.followMainModel'),
                 onChange: v => saveSiteModel(settingsTab, v),
               }),
               h('button', {
                 disabled: pending || !modelBySite[settingsTab],
-                title: '删除本网站的覆盖，回落到上面的主线默认模型',
+                title: t('setup.clearSiteModel'),
                 onClick: () => saveSiteModel(settingsTab, ''),
               }, '跟随主线'),
               siteModelNotice && h('span', { className: 'hwb-hint' }, siteModelNotice))),
@@ -2683,7 +2696,7 @@ window.__ModuleLoader__.load({
               h('span', { className: 'hwb-hint' }, defaultModel ? defaultModel + ' · ' + currentModelName(defaultModel) : '（未设置）'),
               h('button', {
                 disabled: pending || !models,
-                title: '把主线默认模型设为本站点的默认模型',
+                title: t('setup.pinMainModel'),
                 onClick: () => {
                   const hit = (models || []).find(m => String(m.siteId) === settingsTab && /:auto$/.test(m.id))
                     || (models || []).find(m => String(m.siteId) === settingsTab);
@@ -2727,7 +2740,7 @@ window.__ModuleLoader__.load({
                 className: 'hwb-model-select',
                 value: thinkModeBySite[settingsTab] || 'follow',
                 disabled: pending,
-                title: '本站点专用：优先于上方全局「深度思考」；「跟随全局」= 不覆盖（删除本站键）',
+                title: t('setup.siteThinkTitle'),
                 onChange: e => saveThinkModeBySite(settingsTab, e.target.value),
               },
                 h('option', { value: 'follow', title: '不覆盖：完全跟随上方全局「深度思考」' }, '跟随全局'),
@@ -2743,7 +2756,7 @@ window.__ModuleLoader__.load({
                 className: 'hwb-model-select',
                 value: siteModeBySite.glm || '',
                 disabled: pending,
-                title: 'GLM 工具选择器的任务模式（真机读数：任务/研究报告/PPT制作/数据分析）；默认不改变网页',
+                title: t('setup.glmModeTitle'),
                 onChange: e => saveSiteMode('glm', e.target.value),
               },
                 h('option', { value: '', title: '默认：不点网页任何模式控件（零位移）' }, '默认（不改变网页）'),
@@ -2833,7 +2846,7 @@ window.__ModuleLoader__.load({
                     presets.map(p => h('option', { key: p, value: String(p) }, p === 0 ? '关闭' : (p / 1000) + ' 秒')),
                     h('option', { value: 'custom' }, '自定义…')),
                   h('input', { key: 'gap-input', type: 'number', className: 'hwb-model-select', style: { maxWidth: '130px' }, min: 0, max: 600000, step: 500, value: gap, disabled: pending,
-                    placeholder: '毫秒', title: '两次向同一网站发送之间的最小间隔（毫秒）',
+                    placeholder: t('setup.msUnit'), title: '两次向同一网站发送之间的最小间隔（毫秒）',
                     onChange: e => setSendGapMs(Math.min(600000, Math.max(0, Math.round(Number(e.target.value) || 0)))) }),
                 ];
               })(),
@@ -4176,7 +4189,7 @@ window.__ModuleLoader__.load({
           h('div', { className: 'hwb-toolbar-actions' },
             h('button', {
               className: 'hwb-act-btn', title: '刷新当前站点网页（重新加载镜像页面）',
-              'aria-label': '刷新右侧网页', onClick: reloadFrame,
+              'aria-label': t('toolbar.refreshAria'), onClick: reloadFrame,
             }, h(IconRefreshOutline14, { size: 15 })),
             h('button', {
               className: 'hwb-act-btn' + (winIsOpen(siteId) ? ' on' : ''), disabled: winBusy,
@@ -4196,16 +4209,16 @@ window.__ModuleLoader__.load({
               // 保存下来的地方（真机实测：关闭驱动再重开，loggedIn 仍为 true）。
               title: '在桥自带的浏览器窗口中打开此站点（这里的登录会被保存并用于自动化；' +
                 '官方内置浏览器是独立 iframe，在那里登录桥不会知道）',
-              'aria-label': '在桥自带的浏览器窗口打开并登录',
+              'aria-label': t('toolbar.openInBridgeAria'),
               onClick: toggleWindow,
             }, h(IconGlobe, { size: 15 })),
             onSplit && h('button', {
               className: 'hwb-act-btn', title: '在新面板中打开（可同时看两个不同站点）',
-              'aria-label': '在新面板中打开', onClick: onSplit,
+              'aria-label': t('toolbar.splitAria'), onClick: onSplit,
             }, h(IconFullscreenOutline16, { size: 15 })),
             onFloat && h('button', {
               className: 'hwb-act-btn', title: '打开为浮动面板（可拖拽、可同时开多个）',
-              'aria-label': '打开为浮动面板', onClick: onFloat,
+              'aria-label': t('toolbar.floatAria'), onClick: onFloat,
             }, h(IconPanelLeftOutline16, { size: 15 })))),
         // ---- 面板内的横向站点条：0.16.34 删 → 0.16.35 恢复 → 0.16.36 **再删**
         //
