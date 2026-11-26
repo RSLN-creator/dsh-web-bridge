@@ -28,6 +28,9 @@
 import fs from 'node:fs';
 import { execFileSync } from 'node:child_process';
 
+const CLIENT = 'package/dsh-webcode-bridge/lib/client.cjs';
+const CANON = 'package/dsh-webcode-bridge/lib/panel-i18n.js';
+
 const batchFile = process.argv[2];
 const dry = process.argv.includes('--dry');
 const { entries } = JSON.parse(fs.readFileSync(batchFile, 'utf8'));
@@ -65,13 +68,13 @@ if (!dry && ok.length) {
   const INLINE_ANCHOR = "      'wait.noneShort': ['暂无记录', 'No records'],";
   const CANON_ANCHOR = "  'wait.noneShort': { zh: '暂无记录', en: 'No records' },";
   if (uniq.length) {
-    const clientLines = load('lib/client.cjs');
+    const clientLines = load(CLIENT);
     const ci = clientLines.findIndex((l) => l === INLINE_ANCHOR);
     if (ci < 0) { console.error('内联锚点缺失，中止（未写任何文件）'); process.exit(1); }
     const add = uniq.map((d) => `      '${d.key}': [${JSON.stringify(d.zh)}, ${JSON.stringify(d.en)}],`);
     clientLines.splice(ci + 1, 0, ...add);
 
-    const canonLines = load('lib/panel-i18n.js');
+    const canonLines = load(CANON);
     const qi = canonLines.findIndex((l) => l === CANON_ANCHOR);
     if (qi < 0) { console.error('参考锚点缺失，中止（未写任何文件）'); process.exit(1); }
     const add2 = uniq.map((d) => `  '${d.key}': { zh: ${JSON.stringify(d.zh)}, en: ${JSON.stringify(d.en)} },`);

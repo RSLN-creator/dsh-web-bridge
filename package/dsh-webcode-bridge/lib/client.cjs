@@ -219,6 +219,26 @@ window.__ModuleLoader__.load({
       'wait.noCalls': ['尚无调用记录（完成一次生成后此处显示实测速度）', 'No calls yet (measured speed appears after one generation)'],
       'wait.firstCall': ['首次网页调用完成后显示实测数据', 'Measured data appears after the first web call'],
       'wait.noneShort': ['暂无记录', 'No records'],
+      'sitePrompt.clearTitle': ["清空本网站的指令（该站点只剩全局指令）", "Clear this site's instruction (only the global one remains)"],
+      'sitePrompt.clear': ["清空", "Clear"],
+      'sitePrompt.viewTemplate': ["查看该站点此刻的只读模板", "View this site's current read-only template"],
+      'sitePrompt.retrain': ["增量轮再教学", "Re-instruct on follow-up turns"],
+      'common.saved': ["已保存。", "Saved."],
+      'prompt.globalPlaceholder': ["例如：始终保持工具调用格式；回答简洁；先读文件再下结论。", "e.g. Always keep the tool-call format; answer concisely; read files before concluding."],
+      'models.loading': ["加载模型目录…", "Loading model catalog…"],
+      'common.view': ["查看", "View"],
+      'prompt.loadingFirst': ["加载首轮提示词…", "Loading the first-turn prompt…"],
+      'promptFile.missing': ["该站点的提示词文件还没生成——发送第一条消息后自动落盘。", "This site's prompt file is not written yet — it lands after the first message is sent."],
+      'promptFile.storeOff': ["提示词落盘已被显式关闭（WEBCODE_PROMPT_STORE_DIR=off）。", "Prompt persistence is explicitly disabled (WEBCODE_PROMPT_STORE_DIR=off)."],
+      'promptFile.openUnavailable': ["宿主没有提供「用默认程序打开」的能力。", "The host does not expose an open-with-default-app capability."],
+      'promptFile.openFailed': ["系统默认程序没有打开成功。", "The system default app did not open it."],
+      'tools.confirmTitle': ["确认开启本地工具调用？", "Turn on local tool calling?"],
+      'tools.confirm': ["开启本地工具", "Turn on local tools"],
+      'promptFile.opened': ["已用系统默认程序打开：", "Opened with the system default app: "],
+      'promptFile.label': ["提示词文件", "Prompt file"],
+      'common.view': ["查看", "View"],
+      'sitePrompt.scope': ["本网站指令：只对本站点生效。", "Site instruction: applies to this site only."],
+      'sitePrompt.placeholder': ["例如：本网站回答保持中文，先给结论再给依据。", "e.g. Answer in Chinese on this site; conclusion first, then the evidence."],
       'mode.auto': ["自动", "Auto"],
       'mode.on': ["开启", "On"],
       'mode.off': ["关闭", "Off"],
@@ -1150,12 +1170,12 @@ window.__ModuleLoader__.load({
         notice ? h('span', { className: 'hwb-modenote', role: 'status' }, notice) : null,
         confirming && RiskConfirmation ? h(RiskConfirmation, {
           open: true,
-          title: '确认开启本地工具调用？',
+          title: t('tools.confirmTitle'),
           description: '开启后，桥会在网页会话的首条消息里注入本地工具调用教学：网页模型将能提议调用你本机的工具（真正的执行与逐次审批仍由 DSH 的权限系统完成）；注入内容对站点可见，被站点识别为自动化的面会变宽。',
           acknowledgeLabel: t('search.ack'),
           cancelLabel: t('common.cancel'),
           closeLabel: t('common.close'),
-          confirmLabel: '开启本地工具',
+          confirmLabel: t('tools.confirm'),
           acknowledged,
           disabled: pending,
           onAcknowledgedChange: setAcknowledged,
@@ -1252,31 +1272,31 @@ window.__ModuleLoader__.load({
         // 现在：非 ok 走映射表给**短文案**；只有真异常（网络/超时）才落 catch。
         const r = await apiSoft('prompt-file', { siteId });
         const data = r.data || null;
-        if (r.ok && data && data.ok) { setOpenNotice('已用系统默认程序打开：' + data.file); return; }
+        if (r.ok && data && data.ok) { setOpenNotice(t('promptFile.opened') + data.file); return; }
         const codes = {
-          PROMPT_FILE_MISSING: '该站点的提示词文件还没生成——发送第一条消息后自动落盘。',
-          PROMPT_STORE_OFF: '提示词落盘已被显式关闭（WEBCODE_PROMPT_STORE_DIR=off）。',
-          OPEN_UNAVAILABLE: '宿主没有提供「用默认程序打开」的能力。',
-          OPEN_FAILED: '系统默认程序没有打开成功。',
+          PROMPT_FILE_MISSING: t('promptFile.missing'),
+          PROMPT_STORE_OFF: t('promptFile.storeOff'),
+          OPEN_UNAVAILABLE: t('promptFile.openUnavailable'),
+          OPEN_FAILED: t('promptFile.openFailed'),
         };
         const code = data?.code;
         setOpenNotice(codes[code] || ('打开失败：' + (r.error || code || '未知原因')));
       }
       return h('div', { className: 'hwb-import' },
         h('div', { className: 'hwb-row' },
-          h('span', { className: 'hwb-row-label' }, '提示词文件'),
+          h('span', { className: 'hwb-row-label' }, t('promptFile.label')),
           h('div', { className: 'hwb-row-main' },
             h('code', { className: 'hwb-filepath', title: row?.file || '' },
               row?.file || (data ? '（未提供路径）' : '加载中…')),
             // 0.19.31（用户 2026-09-27）：「按钮改名『查看』」—— 两个界面（全局页与
             // 站点页）的这颗按钮现在是同一个词、同一个动作（打开默认程序），
             // 不再一处叫「用默认程序打开」、另一处叫别的。
-            h('button', { type: 'button', className: 'hwb-filepath-open', disabled: !row, onClick: openFile }, '查看'),
+            h('button', { type: 'button', className: 'hwb-filepath-open', disabled: !row, onClick: openFile }, t('common.view')),
             openNotice && h('span', { className: 'hwb-hint' }, openNotice))),
-        h('p', { className: 'hwb-hint' }, '本网站指令：只对本站点生效。'),
+        h('p', { className: 'hwb-hint' }, t('sitePrompt.scope')),
         h('textarea', {
           className: 'hwb-prompt-input', value: draft, rows: 4, maxLength: 4000,
-          placeholder: '例如：本网站回答保持中文，先给结论再给依据。',
+          placeholder: t('sitePrompt.placeholder'),
           onChange: e => setDraft(e.target.value),
         }),
         h('div', { className: 'hwb-row' },
@@ -1286,9 +1306,9 @@ window.__ModuleLoader__.load({
           }, busy ? '保存中…' : '保存本网站指令'),
           h('button', {
             disabled: disabled || busy || !draft,
-            title: '清空本网站的指令（该站点只剩全局指令）',
+            title: t('sitePrompt.clearTitle'),
             onClick: async () => { setBusy(true); try { setDraft(''); await onSave(''); } finally { setBusy(false); } },
-          }, '清空'),
+          }, t('sitePrompt.clear')),
           notice && h('span', { className: 'hwb-hint' }, notice)),
         // ── 0.19.31（用户 2026-09-27 原话）：「各个站点的：『查看该站点此刻的只读模板 /
         //     实际使用：DeepSeek 官方模板（原生工具调用格式）』区域，让增量也通过上面一样
@@ -1302,7 +1322,7 @@ window.__ModuleLoader__.load({
         // 「两框注意间隔」由 `.hwb-site-prompt-frames` 的 `gap:8px` 给（与 `.hwb-import` /
         // `.hwb-site-prompt` 同一档），不靠相邻元素 margin 的巧合。
         h('details', { className: 'hwb-site-prompt-details' },
-          h('summary', null, '查看该站点此刻的只读模板'),
+          h('summary', null, t('sitePrompt.viewTemplate')),
           error ? h('p', { role: 'alert', className: 'hwb-hint' }, '模板加载失败：' + error)
             : (!row ? h('p', { className: 'hwb-hint' }, '加载中…')
               : h('div', { className: 'hwb-site-prompt-frames' },
@@ -1310,7 +1330,7 @@ window.__ModuleLoader__.load({
                   h('p', { className: 'hwb-hint' }, '实际使用：' + ((variant && variant.label) || row.variantId)),
                   h('pre', null, row.text)),
                 variant && h('div', { className: 'hwb-prompt-frame' },
-                  h('p', { className: 'hwb-hint' }, '增量轮再教学'),
+                  h('p', { className: 'hwb-hint' }, t('sitePrompt.retrain')),
                   h('pre', null, variant.trainNote))))));
     }
 
@@ -1335,15 +1355,15 @@ window.__ModuleLoader__.load({
         if (r.ok && data && data.ok) { put('已用系统默认程序打开'); return; }
         const codes = {
           PROMPT_FILE_MISSING: '提示词文件还没生成——发送第一条消息后自动落盘。',
-          PROMPT_STORE_OFF: '提示词落盘已被显式关闭（WEBCODE_PROMPT_STORE_DIR=off）。',
-          OPEN_UNAVAILABLE: '宿主没有提供「用默认程序打开」的能力。',
-          OPEN_FAILED: '系统默认程序没有打开成功。',
+          PROMPT_STORE_OFF: t('promptFile.storeOff'),
+          OPEN_UNAVAILABLE: t('promptFile.openUnavailable'),
+          OPEN_FAILED: t('promptFile.openFailed'),
         };
         const code = data?.code;
         put(codes[code] || ('打开失败：' + (r.error || code || '未知原因')));
       }
       if (error) return h('p', { role: 'alert', className: 'hwb-hint' }, '首轮提示词加载失败：' + error);
-      if (!data) return h('p', { className: 'hwb-hint' }, '加载首轮提示词…');
+      if (!data) return h('p', { className: 'hwb-hint' }, t('prompt.loadingFirst'))
       const rows = data.sites || [];
       const variantById = new Map((data.variants || []).map(v => [v.id, v]));
       return h('div', { className: 'hwb-import' },
@@ -1364,7 +1384,7 @@ window.__ModuleLoader__.load({
               type: 'button', className: 'hwb-filepath-open',
               title: row.file ? '用系统默认程序打开 ' + row.file : '用系统默认程序打开',
               onClick: () => openFile(row.siteId),
-            }, '查看')),
+            }, t('common.view'))),
           noticeBySite[row.siteId] && h('p', { className: 'hwb-hint' }, noticeBySite[row.siteId]))),
         data.active?.tools?.length
           ? h('p', { className: 'hwb-hint' }, '本会话工具：' + data.active.tools.join(', '))
@@ -1387,7 +1407,7 @@ window.__ModuleLoader__.load({
         try {
           const r = await api('settings', { extraPrompt: value });
           setSaved(r.extraPrompt || ''); setValue(r.extraPrompt || '');
-          setNotice('已保存。');
+          setNotice(t('common.saved'));
           // 全局指令改了 ⇒ 每个变体的 text 都跟着变，提示词读数必须重拉（0.19.33）。
           // 旧实现只调 onSaved?.()，而 PromptSection 早就不接这个回调了（0.16.38 拆卡
           // 之后它是 `h(PromptPanel, {})`）——于是「改了全局指令、模板不更新」也是一条
@@ -1406,7 +1426,7 @@ window.__ModuleLoader__.load({
         // 说明只在卡头那一句（0.19.x：这里与卡头各写一遍，用户报「重复！」）。
         h('textarea', {
           className: 'hwb-prompt-input', value, rows: 5, maxLength: 4000,
-          placeholder: '例如：始终保持工具调用格式；回答简洁；先读文件再下结论。',
+          placeholder: t('prompt.globalPlaceholder'),
           onChange: e => setValue(e.target.value),
         }),
         h('div', { className: 'hwb-row' },
@@ -1428,7 +1448,7 @@ window.__ModuleLoader__.load({
 
     // 按站点分组的模型下拉选项：从桥的 /__webcode/models 取全站点目录
     function ModelSelect({ models, value, onChange, disabled, placeholder }) {
-      if (!models) return h('select', { disabled: true }, h('option', null, '加载模型目录…'));
+      if (!models) return h('select', { disabled: true }, h('option', null, t('models.loading')));
       const groups = new Map();
       // 过滤兼容别名（0.14.0）：`deepseek-web` 与 `deepseek:deepseek` 的显示名
       // 逐字相同（都是 `deepseek/deepseek`），照单渲染就是两行一模一样的选项。
