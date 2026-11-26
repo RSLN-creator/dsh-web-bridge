@@ -2491,8 +2491,16 @@ test('★ 0.22.5 连接态优先于登录态：连不上时色点不得仍是「
     '色点必须「连接态 ok 才用登录态的颜色」——否则绿点会出现在 403 错误页旁边');
 
   // ③ 状态词同理：连接态不是 ok 时，显示连接态的标签而不是登录态。
-  assert.match(src, /connectState\.kind === 'ok' \? statusLabel\(siteStatus\) : connectState\.label/,
-    '状态词必须跟随连接态（连不上时「已登录」没有信息量）');
+  //
+  // 0.22.5（F2）起这条判断不再是单个三元表达式（多了一层「最近一次为什么停」），
+  // 所以断言改成**查语义**而不是查字面形状：必须同时出现
+  //   · `connectState.kind === 'ok'` 这个分叉点；
+  //   · 非 ok 分支取 `connectState.label`；
+  //   · ok 分支最终回落到 `statusLabel(siteStatus)`（经由 stopInfo）。
+  const stateSeg = src.slice(src.indexOf('const toolbarStateText'), src.indexOf('const toolbarStateText') + 400);
+  assert.match(stateSeg, /connectState\.kind === 'ok'/, '状态词必须按连接态分叉');
+  assert.match(stateSeg, /connectState\.label/, '非 ok 时必须显示连接态的标签');
+  assert.match(stateSeg, /statusLabel\(siteStatus\)/, '连接正常时必须回落到登录态文案');
 
   // ④ 每一条失败态都要有可执行的下一步（tooltip 不能只说「坏了」）。
   //    按「取该 kind 那一段直到下一个 kind」切段再查，避免被多行模板串和嵌套括号干扰。

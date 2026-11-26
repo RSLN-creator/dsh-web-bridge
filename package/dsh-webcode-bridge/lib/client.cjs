@@ -3751,8 +3751,18 @@ window.__ModuleLoader__.load({
       // 「没装」会让每一台正常机器在首屏闪一下假的警告。
       const [browserState, setBrowserState] = React.useState(null);
       const [browserBusy, setBrowserBusy] = React.useState(false);
+      // 0.22.5（F2）：最近一次运行的停机结论（`/status.driver.stop`）。
+      // 与 browserState 走**同一次轮询**——两枚读数都来自 `/status`，分两次请求
+      // 只会让它们短暂不一致（本仓库对「两份口径各自成立」记过多次）。
+      const [stopInfo, setStopInfo] = React.useState(null);
       const refreshBrowser = React.useCallback(
-        () => api('status').then(s => { if (s && s.browser) setBrowserState(s.browser); return s; }).catch(() => null),
+        () => api('status').then(s => {
+          if (s && s.browser) setBrowserState(s.browser);
+          const st = s?.driver?.stop || s?.stop || null;
+          // 只在「明确不是正常结束」时才留：正常结束一律清空，不制造噪音。
+          setStopInfo(st && typeof st === 'object' && st.headline && st.kind !== 'ok' ? st : null);
+          return s;
+        }).catch(() => null),
         [],
       );
       React.useEffect(() => {
@@ -4061,10 +4071,14 @@ window.__ModuleLoader__.load({
           : connectState.title,
         'aria-hidden': 'true',
       });
-      // 状态词：连接态不是 ok 时它才是重点（登录态在这时候没有信息量）。
+      // 0.22.5（F2）：连接正常时，**如果最近一次运行是被判停的**，状态词显示停机结论
+      // 而不是「已登录」——用户问的第一个问题是「重发还是等」，而「已登录」回答不了。
+      // 只在 `kind` 明确不是 ok 时接管（正常结束一律清空，不制造噪音）。
       const toolbarStateText = winBusy
         ? '切换中'
-        : connectState.kind === 'ok' ? statusLabel(siteStatus) : connectState.label;
+        : connectState.kind === 'ok'
+          ? (stopInfo ? stopInfo.headline : statusLabel(siteStatus))
+          : connectState.label;
       return h('div', { className: 'hwb-conversation' },
         // ---- 顶层工具条：当前站点身份 + 图标动作（AI-IDE 浏览器常见形态）----
         // 0.16.35：这里的站点下拉按钮**已删**（用户原话「你现在的 deepseek 上面那点击

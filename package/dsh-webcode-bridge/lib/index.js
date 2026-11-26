@@ -22,6 +22,7 @@ import { reasoningEffortsFor } from './think-effort.js';
 import { createOpenAiFront } from './openai.js';
 import { createBrowserDriver, capabilitiesOf } from './browser-driver.js';
 import { zeroProgressDecision } from './zero-progress.js';
+import { summarizeStop } from './stop-reason.js';
 import { findDegenerateRepeat } from './repeat-detect.js';
 import { idleWindowDecision } from './idle-window.js';
 import { createDeliveryTrace, compareStages } from './delivery-trace.js';
@@ -873,6 +874,18 @@ export function apply(ctx, config = {}) {
   // 四个真因见 buildTurn 里 freshReason 的注释。只读，透出到 /__webcode/status 的
   // driver.freshReasons —— 从前这个问题只能靠读日志猜，现在一句话可查。
   const freshReasons = new Map();
+  // 0.22.5（F2「长跑不中断」）：最近一次「这一轮为什么停」的现场，供 /status 的
+  // `stop` 段消费。
+  //
+  // 只留**一份**（不是每会话一份）：驱动侧只保留最后一份 endReason/timeoutScene，
+  // 给多份就是编造。字段全部来自既有读数，本对象不做任何判定——判定在
+  // lib/stop-reason.js（纯函数、有自己的护栏）。
+  let stopScene = null;
+  /** 记下本轮停机现场。只接受调用方显式给出的字段（不挂整个 err，避免堆栈与路径外泄）。 */
+  function noteStopScene(fields = {}) {
+    if (fields.reset === true) { stopScene = {}; return; }
+    stopScene = { ...(stopScene || {}), ...fields };
+  }
   let buildTurn;
   let lastPresetInfo = null;   // the most recent first-turn prompt (settings-page preview)
   // 全局指令：设置页可追加，持久化在 profile 目录的 webcode-settings.json（优先使用宿主 settings 服务）。
@@ -3984,6 +3997,19 @@ function imageMarkdown(images) {
                 continue;
               }
             }
+            // 0.22.5（F2）：这里是**所有重试都走完之后**的最终抛错点——正是
+            // 「这一轮为什么停了」该记账的时刻。中途某次重试失败不记，否则
+            // 一次成功的退避重试会被记成一次停机。
+            //
+            // ⚠ 只取**本作用域真实持有**的读数（`err` / `opts.signal`）。`withheld`
+            // 是 parseAgentReply 那一层的局部量，在这里引用会抛 ReferenceError——
+            // 而 `node --check` 查不出作用域错误（本仓库 0.15.2 的 `nav is not defined`
+            // 事故同一形状）。`withheld` 由那一层自己经由 zero-progress 的收束路径记录。
+            noteStopScene({
+              reset: true,
+              endReason: opts.signal?.aborted ? 'aborted' : 'error',
+              code: typeof err?.code === 'string' ? err.code : null,
+            });
             throw err;
           }
         }
@@ -3995,6 +4021,12 @@ function imageMarkdown(images) {
           // send-to-send 下这个字段存了也不用，但**照存**——用户随时可能切换
           // 口径，切换那一轮不该因为「没存过 end」而退化成零等待。
           rememberTurnEnd(accountKey);
+          // 0.22.5（F2）：正常收束也记一笔——否则 /status 的 stop 段会一直停在
+          // 上一轮那次失败上，用户看到的是「明明这次成功了，界面还说最近一次是超时」。
+          // 只记现场字段，判定交给 lib/stop-reason.js。
+          noteStopScene({
+            reset: true, endReason: 'finished', code: null, withheld: 0, repeated: false, thinkingOnly: null,
+          });
           result.metrics = {
             ...(result.metrics || {}),
             sendWaitMs: Math.round(waitedMs),
@@ -4046,6 +4078,29 @@ function imageMarkdown(images) {
         // 0.16.29：「为什么又新开了一个网页对话」的逐因计数。空对象 = 本次进程
         // 还没发生过 fresh；有键就说明发生过，且键名直接给出真因（见 buildTurn）。
         freshReasons: Object.fromEntries(freshReasons),
+        // 0.22.5（F2「长跑不中断」）：**这一轮为什么停了**的一句话结论。
+        //
+        // 判据在 `lib/stop-reason.js`（纯函数，有自己的护栏）——本处只负责把现场
+        // 喂给它。为什么必须放在 status 上而不是只写日志：长跑被打断后用户问的第一个
+        // 问题就是「重发还是等」，而日志他不会去读。
+        //
+        // 现场字段的取法（每条都来自**已有**读数，不新增判据）：
+        //   · code / endReason / lastTimeoutScene / lastRecovered —— 驱动与适配器已有；
+        //   · aborted —— `endReason === 'aborted'` 由 stop-reason 内部折算；
+        //   · firstLossAt —— deliveryTrace 的分叉结论，**只透传不算**。
+        //
+        // 顶层字段（非 sites 行）刻意只给「最近一次」：本插件同一进程可能有多个站点
+        // 在跑，逐站归因需要各自的 endReason，而驱动只保留最后一份——给多份就是编造。
+        stop: summarizeStop({
+          code: stopScene?.code ?? null,
+          endReason: stopScene?.endReason ?? null,
+          withheld: stopScene?.withheld ?? 0,
+          repeated: stopScene?.repeated === true,
+          thinkingOnly: stopScene?.thinkingOnly ?? null,
+          continueRounds: stopScene?.continueRounds,
+          continueMax: stopScene?.continueMax,
+          firstLossAt: stopScene?.firstLossAt ?? null,
+        }),
       };
 
       /** 单个槽的状态行。拆成函数是因为默认槽与非默认槽的「未初始化」分支要逐字一致。 */
