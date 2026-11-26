@@ -3594,6 +3594,36 @@ export function createBrowserDriver(options = {}) {
           withWebcodeCode(err, 'NEED_LOGIN');
           throw err;
         }
+        // 0.22.5（用户「连接网页成功与否……都得修复」）：重建之后把「页面到底落在了
+        // 哪」**如实记成一个读数**，而不是只记「导航动作发出去了」。
+        //
+        // ## 为什么是记录，不是拦截
+        //
+        // 第一版把它写成了硬判死（页面上仍解析得出会话 id 就不发）。护栏
+        // `session-continuity ①c` 当场变红——它是**对的**：站点 SPA 在导航到根之后
+        // **自动恢复到上次那条会话**是真实且合法的行为（DeepSeek 就这么做），而
+        // 「落地即落盘」这套机制（runTurn 的 noteLanded）正是靠**读页面地址**来记槽的。
+        // 在那条路径上判死，等于把「站点帮我恢复了会话」误判成「重建失败」，
+        // 并把一条已经存在的护栏所保护的行为打掉。
+        //
+        // 所以这里退一步：判据保留、结论进读数（navTrace + status），由界面与
+        // 排查的人自己看。真正要不要把上下文灌进这条会话，仍由既有语义决定——
+        // `fresh:true` 已经要求驱动新开对话，站点不配合时它在页面上就是同一条，
+        // 这不是桥能单方面改变的；把它说成桥的失败只会让归因更难。
+        const freshUrl = safeUrl(page?.url?.() || '');
+        // 签名是 (siteId, url)——顺序传反会让它恒返回 null（每种 URL 形状都解不出 id），
+        // 于是这条读数是「永远正常」，比没有更坏。
+        const freshLandedId = freshUrl ? conversationIdFromUrl(siteId, freshUrl) : null;
+        if (freshLandedId) {
+          pushNavTrace({
+            phase: 'fresh-landing', key: String(key || 'main'),
+            landedOnConversation: true, conversationId: freshLandedId, pageUrl: freshUrl,
+          });
+          warn(`fresh navigation landed on an existing conversation (site=${siteId}, id=${freshLandedId}) `
+            + '— 站点把根地址重定向回了既有会话；本轮按 fresh 继续，读数记在 navTrace');
+        } else {
+          pushNavTrace({ phase: 'fresh-landing', key: String(key || 'main'), landedOnConversation: false, pageUrl: freshUrl });
+        }
       } else {
         let ready = false;
         let challenge = null;

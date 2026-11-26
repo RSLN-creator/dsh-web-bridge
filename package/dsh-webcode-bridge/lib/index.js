@@ -26,7 +26,7 @@ import { findDegenerateRepeat } from './repeat-detect.js';
 import { idleWindowDecision } from './idle-window.js';
 import { createDeliveryTrace, compareStages } from './delivery-trace.js';
 import { createWebControl, buildSessionEvents, mainLineOf, thinkModeOf, siteModeOf, searchModeOf } from './web-control.js';
-import { serializeFirstTurn, serializeDelta, serializePlainTurn, serializePlainDelta, parseAgentReply, findProtocolStart, stripProtocolText, stripProtocolRegions, proseSafeEnd, readCallAt, partialProtocolAt, unresolvedCallFenceAt, closingFenceAfter, headlessCallTailAt, coerceArguments, fillMissingRequired, trainNoteFor, normalizeOfficialToolCalls, normCallArgs, inferToolNameFromArgs, recoverUnparsedCalls, callsLostFromParse, officialToolCallSpecimen, officialCallExampleFor, buildPreset } from './agent-preset.js';
+import { serializeFirstTurn, serializeDelta, serializePlainTurn, serializePlainDelta, parseAgentReply, findProtocolStart, stripProtocolText, stripProtocolRegions, proseSafeEnd, readCallAt, partialProtocolAt, unresolvedCallFenceAt, closingFenceAfter, headlessCallTailAt, coerceArguments, fillMissingRequired, trainNoteFor, normalizeOfficialToolCalls, normCallArgs, inferToolNameFromArgs, recoverUnparsedCalls, callsLostFromParse, officialToolCallSpecimen, officialCallExampleFor, buildPreset, reconnectNote } from './agent-preset.js';
 // 只用 `teachFor`（1146 的续跑重申、3290 的首轮落盘）——那两处是**真调用**，
 // 即计划 Task 1.4 所说的「教学提示按 teachShape 选支」。
 // `transportShapeForSite` 曾一并 import 但全文件零调用（第三轮自审发现），已移除；
@@ -3795,7 +3795,18 @@ function imageMarkdown(images) {
               // 0.19.14：落盘正本只对**真实轮**成立。辅助轮（purpose 非空，如压缩）
               // 的增量正文 = 本轮末尾那条指令，落盘的主会话首轮里没有它——读回来
               // 重放会丢掉指令本身（摘要对着错误上文产出），必须走本轮自己的 rebuild()。
-              const rebuildText = (m?.purpose ? null : readSessionPrompt(m.sessionKey)) ?? m.rebuild();
+              //
+              // 0.22.5（用户「网站重连提示词」）：**重放文本必须自带一句重建说明**。
+              // 不带的话，网页模型看到的是一个与首次开会话逐字相同、却没有「我们在续接」
+              // 这件事的开头——它会重新自我介绍、重问答过的问题、把做完的步骤再走一遍，
+              // 而桥这一侧（DSH 会话）的上下文一条都没丢。用户读到的症状是「重连后它失忆了」。
+              // 说明只在这条**重建**路径上拼，首次开会话与增量轮逐字不变。
+              const rebuildBase = (m?.purpose ? null : readSessionPrompt(m.sessionKey)) ?? m.rebuild();
+              const reconnectScene = {
+                chars: rebuildBase.length,
+                sinceLastMs: prev ? now - prev.at : 0,
+              };
+              const rebuildText = reconnectNote(reconnectScene) + '\n\n' + rebuildBase;
               lastSessionRebuildAt.set(m.sessionKey, { at: Date.now(), chars: rebuildText.length });
               while (lastSessionRebuildAt.size > 512) lastSessionRebuildAt.delete(lastSessionRebuildAt.keys().next().value);
               // 整段重建全文同步落盘（0.16.28）：这份文本就是「新开会话时把上下文

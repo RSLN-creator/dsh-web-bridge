@@ -670,6 +670,59 @@ export function compactSkillCatalog(text, plan) {
 }
 
 /** First turn text: preset + the conversation's opening user message. */
+/**
+ * 会话**重建**时给网页模型的一句说明（0.22.5，用户「网站重连提示词」）。
+ *
+ * ## 为什么必须有
+ *
+ * 网页会话被删/过期/被风控之后，桥只能把整段首轮提示词重放进**一个全新的网页
+ * 对话**（`index.js` 的 WEB_SESSION_LOST 分支）。问题在于：那段文本与**第一次**
+ * 开会话时**逐字相同**——网页模型看到一个陌生的开头，会把它当成「用户刚刚开始
+ * 一个新任务」，于是重复自我介绍、重问已经答过的问题、把已经完成的步骤再走一遍。
+ *
+ * 用户看到的症状是「重连之后它好像失忆了」，而桥这一侧的上下文（DSH 会话）其实
+ * 一条都没丢——丢的是**网页那一边不知道自己在续接**这件事。
+ *
+ * ## 措辞的三条约束
+ *
+ * 1. **不谎称**「这是同一条对话」：它确实是一个新网页会话，说成同一条会让模型
+ *    引用一段并不存在的上文。
+ * 2. **不省略事实**：说清「上下文由桥整段重放、内容与之前相同」，于是模型知道
+ *    可以放心接着做，而不必从头确认。
+ * 3. **不引入第二种协议**：这句话是**普通正文**，不含角度括号、不含 JSON、不含
+ *    任何调用标记——它绝不能被抓成工具调用（红线 3：协议只有 agent-preset 一处）。
+ *    因此下面刻意用「[系统] 前缀 + 纯中文句子」，与既有的「早期上下文已省略」同类。
+ *
+ * @param {{sinceLastMs?: number, chars?: number, reason?: string}} [scene]
+ * @returns {string} 作为正文首段插进重放文本的一句说明
+ */
+export function reconnectNote(scene = {}) {
+  const since = Math.max(0, Math.round(Number(scene.sinceLastMs) || 0) / 1000);
+  const chars = Math.max(0, Math.round(Number(scene.chars) || 0));
+  const parts = ['[系统] 这是一次**会话重建**：网页侧的对话刚被重置（被删、过期或被站点风控拦截），'];
+  parts.push('桥已把此前的完整对话内容原样重放到这段新会话里，内容与你之前看到的一致。');
+  if (chars > 0) {
+    parts.push(`本次重放约 ${chars} 字符${since > 0 ? `（距上次重建 ${since}s）` : ''}。`);
+  }
+  parts.push('请直接**接着**此处的工作继续，不要重新自我介绍、不要重复确认已完成的事项，也不要把这次重放当成新任务。');
+  return parts.join('');
+}
+
+/**
+ * 首轮整段提示词——**网页会话开始时实际发出去的那段文本**。
+ *
+ * 结构固定为：`[预设] → [重建说明] → [会话开始] → [各消息段] → [传输说明]`。
+ * 其中只有「重建说明」是可选的（`reconnectScene`），其余各段在同一个站点上的
+ * 措辞与顺序不随调用次数变化——上下文重放依赖这个性质：磁盘上落的那份正本
+ * 与再次重建时拼出来的必须是同一份字节。
+ *
+ * 预算路径（`maxPromptChars`）按「保留最新后缀」挑段并插入显式省略标记，
+ * 绝不从字符串中间截断（截在 JSON 中间会让模型看到坏掉的结构）。
+ *
+ * @param {object} options 见上方 buildPreset / transportNoteFor 的入参；
+ *   另有 `reconnectScene`（仅在会话重建时传，见 reconnectNote）。
+ * @returns {string} 可直接交给驱动写进网页输入框的整段文本。
+ */
 export function serializeFirstTurn(options = {}) {
   const messages = Array.isArray(options.messages) ? options.messages : [];
   const names = toolNames(messages);
@@ -695,15 +748,23 @@ export function serializeFirstTurn(options = {}) {
   // 标签形状（既有文字逐字不动）。0.16.25 抽取后，自动续跑轮复用同一个函数，
   // 于是「首轮教什么」与「续跑提醒重申什么」不可能再分叉。
   const transport = transportNoteFor(options.siteId, options.tools);
+  // 重建说明（0.22.5）：只在**真的重建过**时存在（`index.js` 的 WEB_SESSION_LOST
+  // 分支传 `reconnectScene`）。首次开会话时它是空串，默认路径逐字不变。
+  //
+  // 注意：`index.js` 的重建分支走的是「读回落盘正本 / rebuild() 再拼说明」这条路
+  //（因为那份正本可能来自磁盘，不是本函数产出的），因此**不要**指望每次重建都经由
+  // 这里。这个参数留给「重建文本本身就是本函数产出」的调用方，两处都调同一个
+  // `reconnectNote()`，措辞不会分叉。
+  const reconnect = options.reconnectScene ? reconnectNote(options.reconnectScene) : '';
   const budget = Number(options.maxPromptChars);
   if (!Number.isFinite(budget) || budget <= 0) {
-    return [preset, '[会话开始]', text || '（用户未提供文字）', transport].filter(Boolean).join('\n\n');
+    return [preset, reconnect, '[会话开始]', text || '（用户未提供文字）', transport].filter(Boolean).join('\n\n');
   }
   // 预算路径（0.16.11）：PROMPT_TRUNCATED 的压缩重试。丢最旧的消息段、保留最新
   // 后缀与全部教学/协议头，插入显式省略标记——绝不静默截断字符串（截在 JSON
   // 中间会让模型看到坏掉的结构）。哪怕一个段都装不下也保底保留最后一段，
   // 装不下的部分由驱动 PROMPT_TRUNCATED 回读校验如实报错，不在这里掩盖。
-  const parts = [preset, '[会话开始]'].filter(Boolean);
+  const parts = [preset, reconnect, '[会话开始]'].filter(Boolean);
   const tailParts = [transport].filter(Boolean);
   let keep = segments.length;
   let compacted = '';

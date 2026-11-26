@@ -3742,6 +3742,28 @@ window.__ModuleLoader__.load({
         if (controlledSite && SITE_NAMES[controlledSite]) setSiteId(controlledSite);
       }, [controlledSite]);
       const [siteStatuses, setSiteStatuses] = React.useState({});
+      // 浏览器就绪度（0.22.5，F1「装完即可用」）。
+      //
+      // 数据源是 `/status.browser`（服务端 `resolveBrowserExecutable()` 的同源结论），
+      // 面板**不自己扫目录**——两份实现必然漂移，而这里要回答的是「这台机器现在
+      // 到底有没有可用的浏览器」，一个必须与驱动所见一致的读数。
+      //
+      // 初值 null = 「还没读到」，此时**不显示**任何横幅：把「未知」画成
+      // 「没装」会让每一台正常机器在首屏闪一下假的警告。
+      const [browserState, setBrowserState] = React.useState(null);
+      const [browserBusy, setBrowserBusy] = React.useState(false);
+      const refreshBrowser = React.useCallback(
+        () => api('status').then(s => { if (s && s.browser) setBrowserState(s.browser); return s; }).catch(() => null),
+        [],
+      );
+      React.useEffect(() => {
+        let alive = true;
+        refreshBrowser();
+        // 与面板其余读数同频（4s 一次）：用户在别处装好浏览器后，这里应当自己转绿，
+        // 而不是要等他手动刷新。
+        const t = setInterval(() => { if (alive) refreshBrowser(); }, 4000);
+        return () => { alive = false; clearInterval(t); };
+      }, [refreshBrowser]);
       // 账户行（0.16.33）：`/status` 的 `driver.sites` 是**按槽**的（`glm` 与 `glm#2`
       // 各一行），而 `siteStatuses` 是按站点索引的（同站点多账户时后一行覆盖前一行）。
       // 二级菜单要展示「同一站点的多个账户」，因此必须再留一份**原样的行数组**。
@@ -3940,6 +3962,55 @@ window.__ModuleLoader__.load({
       }
       const active = frames[siteId];
       const frameBlocked = Number(active?.status) >= 400;
+      /**
+       * 网页**连接**态（0.22.5）—— 与登录态是两个独立读数，必须分开显示。
+       *
+       * ## 为什么必须加（用户 2026-11-25：「连接网页成功与否……都得修复」）
+       *
+       * 0.22.4 之前，工具栏那颗状态点只回答「登没登录」（`statusClass(row)` 读
+       * `loggedIn` / `loginState`）。于是有一种界面在说谎的形态：
+       *
+       *   · `POST connect` 抛错 ⇒ `connectError` 非空，但状态点仍是「已登录」(绿)
+       *   · iframe 被站点拦成 403 ⇒ `frameBlocked`，状态点仍是「已登录」(绿)
+       *   · 站点探测不可达 ⇒ `unreachable`，状态点仍是「已登录」(绿)
+       *
+       * 用户看到的是一颗绿点 + 一张错误页，无从判断「是网页连不上，还是登录掉了」。
+       * 登录态是**桥侧缓存**，连接态才是**此刻这张网页**——两者都绿才算真的能用。
+       *
+       * ## 四态（优先级从高到低，每态都有对应的现场文本）
+       *
+       *   `down`      网络层连不上（site-probe 失败）    → 红
+       *   `blocked`   网页加载了但被站点拦截（HTTP≥400）→ 红
+       *   `error`     镜像/中继没接通（connectError）    → 红
+       *   `loading`   连接中或 iframe 还没 onLoad        → 灰（不是坏消息）
+       *   `ok`        以上都不成立                      → 交给登录态决定颜色
+       *
+       * 判据顺序刻意把「网络不通」排在「connectError」之前：站点不可达时 connect
+       * 必然失败，那条错误是**后果**而不是独立原因，先报根因（同 web-control 里
+       * 「上游 4xx 也算可达」的立场一致）。
+       */
+      const connectState = (() => {
+        if (!active) return { kind: 'loading', label: '未连接', title: '正在连接该站点网页…' };
+        if (unreachable(siteId)) {
+          const p = unreachable(siteId);
+          return {
+            kind: 'down', label: '网络不可达',
+            title: '桥无法从本机连到 ' + (p.origin || siteName(siteId)) + '（'
+              + (p.reason || ('HTTP ' + p.status)) + '）——这是本机网络/代理或站点地区策略，与登录态无关',
+          };
+        }
+        if (frameBlocked) {
+          return {
+            kind: 'blocked', label: '被拦截',
+            title: '站点把这层内嵌镜像拦成了 HTTP ' + active.status + '（与登录态无关）——请改用「独立窗口」打开',
+          };
+        }
+        if (connectError) {
+          return { kind: 'error', label: '连接失败', title: '浏览器视图未能连接：' + connectError };
+        }
+        if (!active.ready) return { kind: 'loading', label: '加载中', title: '网页已挂载，正在等待页面加载完成…' };
+        return { kind: 'ok', label: null, title: '' };
+      })();
       // 渲染期永远按「对象」读：任何异步/旧值形态（字符串、null）都不得让整块
       // 右栏抛错变白屏——独立窗口按钮只是面板里的一个控件，它坏了也不该拖垮面板。
       const winOf = sid => (winOpen && typeof winOpen === 'object' ? winOpen[sid] : null);
@@ -3983,10 +4054,18 @@ window.__ModuleLoader__.load({
       // 完整解释（含判定依据）留在 title/aria-label。这是 AI-IDE 浏览器里
       // 语言服务/连接状态的通行做法。
       const statusDot = (row) => h('span', {
-        className: 'hwb-dot ' + statusClass(row),
-        title: statusLabel(row) + (statusTitle(row) ? ' · ' + statusTitle(row) : ''),
+        // 0.22.5：**连接态优先于登录态**。连接不通时把登录态的颜色压下去——
+        // 一个「已登录」的绿点摆在一张 403 错误页旁边，是界面在撒谎。
+        className: 'hwb-dot ' + (connectState.kind === 'ok' ? statusClass(row) : connectState.kind === 'loading' ? 'idle' : 'bad'),
+        title: connectState.kind === 'ok'
+          ? statusLabel(row) + (statusTitle(row) ? ' · ' + statusTitle(row) : '')
+          : connectState.title,
         'aria-hidden': 'true',
       });
+      // 状态词：连接态不是 ok 时它才是重点（登录态在这时候没有信息量）。
+      const toolbarStateText = winBusy
+        ? '切换中'
+        : connectState.kind === 'ok' ? statusLabel(siteStatus) : connectState.label;
       return h('div', { className: 'hwb-conversation' },
         // ---- 顶层工具条：当前站点身份 + 图标动作（AI-IDE 浏览器常见形态）----
         // 0.16.35：这里的站点下拉按钮**已删**（用户原话「你现在的 deepseek 上面那点击
@@ -4002,7 +4081,7 @@ window.__ModuleLoader__.load({
             }, h(SiteGlyph, { sid: siteId, size: 16 })),
             h('span', { className: 'hwb-toolbar-name' }, siteName(siteId)),
             statusDot(siteStatus),
-            h('span', { className: 'hwb-toolbar-state' }, winBusy ? '切换中' : statusLabel(siteStatus))),
+            h('span', { className: 'hwb-toolbar-state' }, toolbarStateText)),
           // 0.16.39：四颗动作按钮的图标从字符字形（`↻ ▣ ⧉ ◫`）换成**官方 primitives**
           // 的线框图标。字符字形随字体变、光学粗细不一致，与官方那排 15px 线框图标
           // 并排时一眼能看出不是一套（用户：「那些功能的图标有点不符合整体审美」）。
@@ -4063,6 +4142,41 @@ window.__ModuleLoader__.load({
         // 网页区——0.12.9 的遮罩是面板根的兄弟节点，加载时会把整条站点栏也糊掉，
         // 用户连切站点都点不到。
         h('div', { className: 'hwb-frame-host' },
+          // 0.22.5（F1「装完即可用」）：**浏览器未就绪**时先给一条可操作的横幅，
+          // 而不是让用户在「页面打不开」的错误里猜。
+          //
+          // 事实链：本机 `ms-playwright` 为空 ⇒ 桥起不了 Chromium ⇒ 任何一次发送
+          // 都会失败，但失败点在驱动深处，报错说的是「页面没就绪」。而这个插件
+          // 的卖点就是「下载插件即可用全部功能」——所以这一条必须排在所有错误之前
+          // 显示，并且**直接给下载按钮**（不是让用户回设置页找）。
+          //
+          // 判据来自 `/status.browser`（服务端 `resolveBrowserExecutable()` 同源），
+          // 面板不自己扫目录——两份实现必然漂移（本仓库记过多次）。
+          browserState && browserState.ready === false && h('div', { className: 'hwb-guide', role: 'status' },
+            h('strong', null, '需要先准备浏览器'),
+            h('p', null, browserState.hint || '未找到可用的浏览器。插件自带 Chromium 需要下载一次。'),
+            h('button', {
+              className: 'hwb-retry', disabled: browserBusy,
+              onClick: async () => {
+                setBrowserBusy(true);
+                setConnectError('');
+                try {
+                  const r = await api('browser-install', {}, 11 * 60_000);
+                  if (r && r.ok) { await refreshBrowser(); reloadFrame(); }
+                  else setConnectError('浏览器下载未成功' + (r?.code ? '（' + r.code + '）' : '')
+                    + (r?.output ? '：' + String(r.output).slice(-300) : ''));
+                } catch (e) { setConnectError(e.message); }
+                finally { setBrowserBusy(false); }
+              },
+            }, browserBusy ? '下载中…（约 150 MB，请勿关闭）' : '下载浏览器'),
+            h('button', {
+              className: 'hwb-retry',
+              // `GET browser-runtime` 只注册了 GET（见 web-control 的 action 表）。
+              // 传 `{}` 会变成 POST 并落到未知路由兜底（405 + 空 body）——这里必须
+              // 不传第二个参数。重新检测后走同一条 refreshBrowser 读 `/status`，
+              // 面板只认一个真相（`/status.browser`），不在这条按钮上另外读一份。
+              onClick: () => api('browser-runtime').then(() => refreshBrowser()).catch(() => {}),
+            }, '重新检测')),
           // 两条错误只显示一条：镜像被站点拦截时，连接类错误没有信息量，不重复刷屏。
           connectError && !frameBlocked && h('div', { className: 'hwb-error', role: 'status' },
             '浏览器视图未能连接：' + connectError + ' ',

@@ -2451,6 +2451,67 @@ test('★ #60 登录三态：uncertain 必须渲染「待确认」而不是「�
 });
 
 /**
+ * ★ 0.22.5 网页**连接**态必须独立于登录态（用户：「连接网页成功与否……都得修复」）。
+ *
+ * ## 这条钉的是什么
+ *
+ * 0.22.4 之前工具栏那颗色点只读登录态（`statusClass(row)` ← `loggedIn`）。于是
+ * 有三种界面在说谎的形态，且都不是假设——`connectError` / `frameBlocked` /
+ * `unreachable` 三个读数已经各自渲染错误页，但色点仍是绿的「已登录」：
+ *
+ *   ① `POST connect` 抛错 ⇒ 有 `connectError`，却没连上
+ *   ② iframe 被站点拦成 403 ⇒ `frameBlocked`
+ *   ③ 站点探测不可达 ⇒ `unreachable`
+ *
+ * 用户在「绿点 + 错误页」面前无法判断是网页连不上还是登录掉了——这两个问题
+ * 的修法完全不同（前者查网络/代理，后者去登录）。
+ *
+ * ## 判据
+ *
+ * 连接态四态（`down` / `blocked` / `error` / `loading`）任一成立时，色点必须**不再
+ * 用登录态的颜色**，状态词必须换成连接态的说明；只有全部为 ok 时才回到登录态。
+ * 判据写在源码级（读 `connectState` 那段 IIFE 的分支顺序 + 渲染处），因为组件渲染
+ * 需要真实 iframe 生命周期，离线桩造不出 `frameBlocked`。
+ */
+test('★ 0.22.5 连接态优先于登录态：连不上时色点不得仍是「已登录」的绿', () => {
+  const src = bridgeSrcFrom('client.cjs');
+
+  // ① 四态判据必须在（顺序固定：网络不可达 → 被拦截 → 连接失败 → 加载中）。
+  assert.match(src, /const connectState = \(\(\) => \{/, '必须有一个显式的连接态判据（不能只靠登录态）');
+  const order = ['unreachable(siteId)', 'frameBlocked', 'connectError', 'active.ready']
+    .map((k) => src.indexOf(k, src.indexOf('const connectState = (() => {')))
+    .filter((i) => i > 0);
+  assert.equal(order.length, 4, '连接态四条判据必须都在（缺一条就有一个失败形态显示错的颜色）');
+  for (let i = 1; i < order.length; i++) {
+    assert.ok(order[i] > order[i - 1], '连接态判据顺序必须是 不可达 → 被拦截 → 连接失败 → 加载中（根因在前）');
+  }
+
+  // ② 色点必须让连接态压过登录态。
+  assert.match(src, /className: 'hwb-dot ' \+ \(connectState\.kind === 'ok' \? statusClass\(row\)/,
+    '色点必须「连接态 ok 才用登录态的颜色」——否则绿点会出现在 403 错误页旁边');
+
+  // ③ 状态词同理：连接态不是 ok 时，显示连接态的标签而不是登录态。
+  assert.match(src, /connectState\.kind === 'ok' \? statusLabel\(siteStatus\) : connectState\.label/,
+    '状态词必须跟随连接态（连不上时「已登录」没有信息量）');
+
+  // ④ 每一条失败态都要有可执行的下一步（tooltip 不能只说「坏了」）。
+  //    按「取该 kind 那一段直到下一个 kind」切段再查，避免被多行模板串和嵌套括号干扰。
+  const segOf = (kind) => {
+    const a = src.indexOf(`kind: '${kind}'`);
+    assert.ok(a > 0, `连接态必须有 ${kind} 这一支`);
+    const nextKind = src.indexOf("kind: '", a + 10);
+    return src.slice(a, nextKind > 0 ? nextKind : src.indexOf('})();', a));
+  };
+  for (const [kind, hint] of [['down', '本机网络'], ['blocked', '独立窗口'], ['error', '未能连接']]) {
+    assert.ok(segOf(kind).includes(hint), `${kind} 态的 tooltip 必须给出可核对的原因，并含「${hint}」这条出路`);
+  }
+
+  // ⑤ 反向判据：不允许任何一处再用「裸 statusClass」决定色点（防止改回旧写法）。
+  assert.ok(!/className: 'hwb-dot ' \+ statusClass\(row\)/.test(src),
+    '不允许退回「色点只看登录态」——那正是本轮修掉的缺陷');
+});
+
+/**
  * ★ 0.19.96 设置页：站点级「深度思考覆盖」+ GLM 任务模式下拉（task-8/12 的 UI 最后一跳）。
  *
  * ## 背景

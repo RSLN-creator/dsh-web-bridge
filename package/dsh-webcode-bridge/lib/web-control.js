@@ -666,6 +666,38 @@ export function createWebControl(deps = {}) {
     'GET status': async (body) => ({
       ok: true,
       build: { hash: config.buildHash || null, version: config.version || null },
+      // 浏览器就绪度（0.22.5，F1「装完即可用」）。
+      //
+      // ## 为什么必须进 `/status`（而不是只留一个单独路由）
+      //
+      // `GET browser-runtime` 早就有了，但它是**按需查询**——界面不调它，
+      // 用户就永远不知道「我这台机器的浏览器到底装没装」。而「装完插件即可用」
+      // 的第一道坎恰恰在这里：本机 `ms-playwright` 为空时，任何一次发送都会失败，
+      // 报错却只会说「页面打不开」。
+      //
+      // 这里把结论**常驻**在状态快照里，面板首屏就能据此决定要不要显示
+      // 「下载浏览器」这个动作。判据与 `GET browser-runtime` 同源（都调
+      // `resolveBrowserExecutable`），不另写一份。
+      browser: (() => {
+        const r = resolveBrowserExecutable();
+        return {
+          ready: r.path !== null,
+          source: r.source,            // 'bundled' | 'system' | null
+          revision: r.revision,
+          // 只透出**文件名**而不是完整路径：/status 是对外可读入口，完整本机路径
+          // 属于不必要的暴露面（同 security-review.md 的口径）。
+          executable: r.path ? String(r.path).split(/[\\/]/).pop() : null,
+          // 给界面一句可直接显示的话（措辞只在这里维护一份）。
+          line: r.path === null ? '未找到可用浏览器 —— 需要下载'
+            : r.source === 'bundled' ? '使用插件自带 Chromium'
+              : '浏览器已就绪',
+          // 只在「真的缺」时才给动作提示，已就绪时不制造噪音。
+          hint: r.path === null
+            ? '点击「下载浏览器」会拉取 playwright 自带的 Chromium（约 150 MB，仅一次）'
+            : null,
+          installable: r.path === null,
+        };
+      })(),
       // 花名册两个分区（`subAgents` / `team` / `tasks` / `graph` / `plan` 及四个
       // `*Error` 与 `teamSource`/`tasksSource`）于 **0.22.0 整批删除**。
       //

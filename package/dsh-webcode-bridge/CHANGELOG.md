@@ -5,7 +5,64 @@ All notable changes to this package. Newest first.
 The canonical, in-progress record of what was changed and why lives in [doc/progress.md](../../doc/progress.md);
 this file is the package-facing release history.
 
-## 0.22.4（2026-10-25：联网搜索/本地工具撤出状态行，搬进「完全权限」那行）
+## 0.22.5（2026-11-25：连接成功与否 + 重连提示词 + 装完即用）
+
+用户原话：「参考 1.别人提到的 GitHub issue，加上你的 f1-4 做完，然后现在关键是网站重连
+提示词和 webcode 模式提示词优化，以及连接网页成功与否，都得修复，保持高效，简洁以及
+Ui 统一风格艺术，简洁，dsh 风格」
+
+### 修复：连接态被登录态盖住（界面在说谎）
+
+- **缺陷**：工具栏色点只读登录态。`POST connect` 抛错、iframe 被拦成 403、站点探测
+  不可达三种现场下，错误页已经在渲染，色点却仍是绿的「已登录」。
+- **修法**：新增 `connectState` 四态（down / blocked / error / loading），
+  **连接态优先于登录态**；只有全部为 ok 时才交回登录态的颜色与文案。
+  四种失败态各带一句可执行的原因（网络/代理、改用独立窗口、原始错误、正在连接）。
+- 没有新增 CSS 规则（仍是 119 条）——复用 `.hwb-dot` 的 ok/bad/idle。
+
+### 修复：重连后网页模型不知道自己在续接
+
+- **缺陷**：网页会话被删/过期/被风控后，桥把整段首轮提示词重放进一个**新**网页对话，
+  而那段文本与第一次开会话时逐字相同。网页模型于是把它当成新任务：重新自我介绍、
+  重问答过的问题、把做完的步骤再走一遍。用户读到的症状是「重连后它失忆了」，
+  而桥这一侧的上下文一条都没丢。
+- **修法**：新增 `reconnectNote()`，只在重建路径上拼进重放文本最前面：说清
+  「被重置 + 已原样重放」、带重放字符数与间隔读数、明确要求接着做。
+  措辞刻意**不引入第二种协议**（无角度括号 / 无代码围栏 / 无 mcp_action / 无 JSON）。
+
+### 新增：重建落地读数
+
+- `gotoFreshChat()` 在根路径会跳过导航，于是「真的开了新对话」与「站点把根地址重定向
+  回既有会话」在旧实现里长得一样。现在两种结论都记进 `navTrace` 的
+  `phase:'fresh-landing'`（含 `landedOnConversation`）。
+- 这是**读数而非拦截**：站点自动恢复会话是合法行为，「落地即落盘」正依赖它；
+  在那条路径上判死会打掉既有护栏所保护的行为（第一版试过，`session-continuity ①c`
+  当场变红，且它是对的）。
+
+### 新增：装完即可用（浏览器就绪度）
+
+- `GET /__webcode/status` 新增 `browser` 段（`ready/source/revision/executable/line/
+  hint/installable`），与 `GET browser-runtime` 同源；`executable` 只透文件名。
+- 右栏面板：浏览器未就绪时在网页区最前面给一条横幅 + 「下载浏览器」+「重新检测」，
+  不再让用户在「页面打不开」的错误里猜。未读到状态时不显示（不把「未知」画成「没装」）。
+- 两个下载入口并存（右栏 + 独立设置页），互不替代。
+
+### 护栏
+
+- `client-render.test.mjs` +1（连接态优先于登录态，含反向判据），**60/60**
+- `reconnect-note.test.mjs` 新增 4 项（内容 / 协议安全 / 空读数 / 只在重建路径）
+- `rebuild-fresh-landing.test.mjs` 新增 3 项（含参数顺序校验）
+- `browser-ready.test.mjs` 新增 3 项
+- 三条新护栏**都做了反向验证**（改回旧写法 → 必须变红）
+- 全量 130 个测试文件：129 通过；1 个既有失败（`webcode-preset`，HEAD 上同样红）
+
+### 未完成（如实）
+
+- F2 长跑不中断（统一的可读停机原因）、F3 站点漂移自愈、F4 面板双语（#85）均未开工。
+- issue #1 的「页面有内容未回传」那一块需要真实长会话复现，本机无可用的 DSH web 实例。
+- 本轮 UI 改动只有静态判据，**无真机截图对读**。
+
+
 
 ### 变更：两枚控制撤出底部状态行，改为官方同款选择器（conversation.input.left）
 
@@ -51,6 +108,25 @@ this file is the package-facing release history.
   59/59 仍全绿；`lint-comments` / `check-ledger` / `check-repo-hygiene` /
   `gen-index --check` 四项闸门全过。
 
+## 0.22.4（2026-10-25：联网搜索/本地工具撤出状态行，搬进「完全权限」那行）
+
+### 变更：两枚控制撤出底部状态行，改为官方同款选择器（conversation.input.left）
+
+- **状态行写入规范**（用户 2026-10-25 明令「不能对底部状态显示行增加/修改东西」）：
+  `conversation.composer.dock` 从此只剩等待药丸（`webcode-wait`），有护栏钉住不回流。
+- 联网搜索与本地工具改注册 `conversation.input.left`——官方 InputBar 里**完全权限/计划
+  之后**的框内左下控制行。
+- **非 DeepSeek web 站点不渲染联网搜索**（用户同日明令）：站点未知（会话还没发过言）与
+  未校准站点整枚不出现，不再摆灰色禁用态。
+- **官方 PermissionSelect 同款**：28px 胶囊触发器（icon+状态词+旋转 chevron，字号走
+  content-font token，@container 460px 收缩）、官方 `Menu` 向上弹出（`side:'top'`+portal）、
+  升险选择（联网搜索「开启」/本地工具「开启」）走官方 **`RiskConfirmation`**——完全权限
+  弹窗同一颗安全警告卡（勾选「我已了解风险」才可确认）；降险方向直接写。
+- 提示走触发器上方轻量气泡（6 秒自清），失败绝不静默；降级：老宿主缺
+  RiskConfirmation → 本地工具回落原确认弹窗、联网搜索退回直接写入；缺 Menu →
+  触发器退回点击循环。
+- 护栏：`client-render.test.mjs` 新增 7 条（座位/非 ds 不渲染/双向写入与过闸/降级/
+  状态行纪律），59/59；settings-transport、tools-switch、client-server-contract 不受影响。
 
 ## 0.22.3（2026-10-24：修「更新按钮从未成功过」—— 缓存缺席时真的去拉 Releases 清单）
 
