@@ -16,6 +16,16 @@ import path from 'node:path';
 import { fileURLToPath } from 'node:url';
 
 const here = path.dirname(fileURLToPath(import.meta.url));
+
+// 0.22.5（F4）：把面板语言**钉死在中文**。
+//
+// 为什么需要：Node 24 内置 `navigator.language = 'en-US'`，而测试桩里没有
+// `localStorage` ⇒ `client.cjs` 的 `PANEL_LANG` 会判成英文，于是所有比对中文
+// 原文的断言一起红。两种修法里选了这一种：
+//   · 改断言的期望值为英文 —— 那会让「词典 zh 值被改坏」在测试里看不见；
+//   · **显式声明测试要验的语言** —— 断言仍然比对用户真正看到的正本。
+// 真机没有这个全局变量，`client.cjs` 里那一行不生效。
+globalThis.__HWB_FORCE_LANG = 'zh';
 import * as panelI18n from '../lib/panel-i18n.js';
 const CLIENT = path.resolve(here, '../lib/client.cjs');
 

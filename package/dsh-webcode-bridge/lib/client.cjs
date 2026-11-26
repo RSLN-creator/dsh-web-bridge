@@ -148,12 +148,38 @@ window.__ModuleLoader__.load({
     // 这是**基础设施 + 已迁移的那批词条**（连接态 / 登录态 / 通用动作 / 浏览器就绪度）。
     // 面板仍有大量中文字面量未迁移：#85 记过的推迟理由是「没有真机渲染验证手段，
     // 不盲改 300+ 串」。后续每轮迁移一批，每批都有键集护栏兜住。
+    // ## 语言判定（与独立设置页同源，但**默认必须是中文**）
+    //
+    // 判据顺序：显式选择 → 浏览器语言**明确是 en** → 中文。
+    //
+    // ⚠ 最后一步必须是「中文」而不是「看 navigator」。两轮实测教训：
+    //   · Node 24 内置 `navigator.language = 'en-US'`，而测试桩里 `localStorage`
+    //     是 `undefined` ⇒ 面板在 `client-render` 里被判成英文，一次红了 3 条；
+    //   · 真机上同理：隐私模式 / 内嵌 iframe 里 `localStorage` 可能抛错，
+    //     若这时再回落到 navigator，一个中文用户的界面会突然变英文。
+    //
+    // 中文是**正本**（所有词条的 zh 值就是改造前的原文），英文是覆盖。因此
+    // 「拿不准」时留在正本上，代价是英文用户少看到一次自动切换——他可以显式选。
     const PANEL_LANG = (() => {
+      // 测试可覆盖钩子：`globalThis.__HWB_FORCE_LANG = 'zh' | 'en'`。
+      //
+      // 为什么需要它：Node 24 内置了 `navigator.language = 'en-US'`，离线渲染测试
+      // 因此会把面板判成英文，而所有既有断言比对的是中文原文。与其在测试里逐个改
+      // 期望值（那会让「词典改坏了」这件事在测试里看不见），不如让测试**显式声明**
+      // 它要验的语言。真机没有这个全局变量，一行不生效。
+      try {
+        const forced = globalThis.__HWB_FORCE_LANG;
+        if (forced === 'zh' || forced === 'en') return forced;
+      } catch { /* 无 globalThis：忽略 */ }
       try {
         const saved = localStorage.getItem('webcode-settings-lang');
         if (saved === 'en' || saved === 'zh') return saved;
-      } catch { /* 隐私模式等拿不到 localStorage：退回按浏览器语言判 */ }
-      try { return String(navigator.language || '').toLowerCase().startsWith('en') ? 'en' : 'zh'; } catch { return 'zh'; }
+      } catch { /* localStorage 不可用：继续看浏览器语言 */ }
+      try {
+        const nav = String((typeof navigator !== 'undefined' && navigator.language) || '').toLowerCase();
+        if (nav.startsWith('en')) return 'en';
+      } catch { /* navigator 不可用：留在正本 */ }
+      return 'zh';
     })();
     /** 词条内联副本（键集必须与 lib/panel-i18n.js 的 PANEL_MSG 相等，护栏钉住）。 */
     const MSG = {
@@ -193,6 +219,17 @@ window.__ModuleLoader__.load({
       'wait.noCalls': ['尚无调用记录（完成一次生成后此处显示实测速度）', 'No calls yet (measured speed appears after one generation)'],
       'wait.firstCall': ['首次网页调用完成后显示实测数据', 'Measured data appears after the first web call'],
       'wait.noneShort': ['暂无记录', 'No records'],
+      'mode.auto': ["自动", "Auto"],
+      'mode.on': ["开启", "On"],
+      'mode.off': ["关闭", "Off"],
+      'search.confirmTitle': ["确认开启联网搜索？", "Turn on web search?"],
+      'search.ack': ["我已了解风险，并愿意继续", "I understand the risk and want to continue"],
+      'common.cancel': ["取消", "Cancel"],
+      'common.close': ["关闭", "Close"],
+      'search.confirm': ["开启联网搜索", "Turn on web search"],
+      'search.autoDesc': ["不动网页开关，跟随网页当前状态", "Leave the site toggle alone; follow whatever the page has"],
+      'search.onDesc': ["下一次发送前点击网页的联网搜索开关并回读确认", "Click the site's web-search toggle before the next send and read it back"],
+      'search.offDesc': ["下一次发送前确保网页的联网搜索开关是关的", "Make sure the site's web-search toggle is off before the next send"],
       'toolbar.refreshAria': ["刷新右侧网页", "Reload the page on the right"],
       'toolbar.openInBridgeAria': ["在桥自带的浏览器窗口打开并登录", "Open and sign in inside the bridge's own window"],
       'toolbar.splitAria': ["在新面板中打开", "Open in a new pane"],
@@ -902,9 +939,9 @@ window.__ModuleLoader__.load({
         'aria-expanded': open,
         'aria-label': '联网搜索：' + label,
         title: '联网搜索 · ' + label + '：' + ({
-          auto: '不动网页开关，跟随网页当前状态',
-          on: '下一次发送前点击网页的联网搜索开关并回读确认',
-          off: '下一次发送前确保网页的联网搜索开关是关的',
+          auto: t('search.autoDesc'),
+          on: t('search.onDesc'),
+          off: t('search.offDesc'),
         })[mode],
         disabled: pending,
         onClick: () => {
@@ -920,9 +957,9 @@ window.__ModuleLoader__.load({
         canMenu ? h(Menu, {
           open, portal: true, side: 'top',
           items: [
-            { id: 'auto', label: '自动' },
-            { id: 'on', label: '开启' },
-            { id: 'off', label: '关闭' },
+            { id: 'auto', label: t('mode.auto') },
+            { id: 'on', label: t('mode.on') },
+            { id: 'off', label: t('mode.off') },
           ],
           selectedId: mode,
           onSelect: choose,
@@ -932,14 +969,14 @@ window.__ModuleLoader__.load({
         notice ? h('span', { className: 'hwb-modenote', role: 'status' }, notice) : null,
         confirming && RiskConfirmation ? h(RiskConfirmation, {
           open: true,
-          title: '确认开启联网搜索？',
+          title: t('search.confirmTitle'),
           // 风险披露不压缩：这是用户「知道自己在多外发什么」的唯一依据。
           // 0.22.4 只把重复的「与纯网页对话相比」并进一句，事实一条没少。
           description: '开启后，桥会在下一次发送前点击网页的联网搜索开关并回读确认。你的问题与搜索内容会经站点与搜索引擎处理——比纯网页对话多一份外发。',
-          acknowledgeLabel: '我已了解风险，并愿意继续',
-          cancelLabel: '取消',
-          closeLabel: '关闭',
-          confirmLabel: '开启联网搜索',
+          acknowledgeLabel: t('search.ack'),
+          cancelLabel: t('common.cancel'),
+          closeLabel: t('common.close'),
+          confirmLabel: t('search.confirm'),
           acknowledged,
           disabled: pending,
           onAcknowledgedChange: setAcknowledged,
@@ -1102,8 +1139,8 @@ window.__ModuleLoader__.load({
         canMenu ? h(Menu, {
           open, portal: true, side: 'top',
           items: [
-            { id: 'off', label: '关闭' },
-            { id: 'on', label: '开启' },
+            { id: 'off', label: t('mode.off') },
+            { id: 'on', label: t('mode.on') },
           ],
           selectedId: on ? 'on' : 'off',
           onSelect: choose,
@@ -1115,9 +1152,9 @@ window.__ModuleLoader__.load({
           open: true,
           title: '确认开启本地工具调用？',
           description: '开启后，桥会在网页会话的首条消息里注入本地工具调用教学：网页模型将能提议调用你本机的工具（真正的执行与逐次审批仍由 DSH 的权限系统完成）；注入内容对站点可见，被站点识别为自动化的面会变宽。',
-          acknowledgeLabel: '我已了解风险，并愿意继续',
-          cancelLabel: '取消',
-          closeLabel: '关闭',
+          acknowledgeLabel: t('search.ack'),
+          cancelLabel: t('common.cancel'),
+          closeLabel: t('common.close'),
           confirmLabel: '开启本地工具',
           acknowledged,
           disabled: pending,

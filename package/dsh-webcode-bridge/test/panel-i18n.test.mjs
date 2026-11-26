@@ -102,3 +102,35 @@ test('★ 0.22.5 F4 client.cjs 的内联词典必须与 PANEL_MSG 键集相等',
       'client.cjs 的内联词典与 lib/panel-i18n.js 的 PANEL_MSG 键集不一致（补上缺的 / 删掉多的）');
   });
 });
+
+test('★ 0.22.5 F4 面板语言兜底：留不住 localStorage 时**不得**跳成英文', () => {
+  // 这条防的是一个真机也会发生的形态（不只是测试环境）：
+  //   · 隐私模式 / 内嵌 iframe 里 `localStorage` 可能抛错；
+  //   · Node 24 内置 `navigator.language = 'en-US'`（离线渲染测试正是这个环境）。
+  // 若这时直接回落到 navigator，一个中文用户的界面会突然变英文。
+  //
+  // 正确的判据：**中文是正本**。「拿不准」时留在正本上，英文需要明确信号
+  //（显式选择，或浏览器语言明确 en）。
+  return import('node:fs').then(({ readFileSync }) => {
+    const src = readFileSync(new URL('../lib/client.cjs', import.meta.url), 'utf8');
+    const a = src.indexOf('const PANEL_LANG');
+    assert.ok(a > 0, '必须能定位 PANEL_LANG');
+    const seg = src.slice(a, src.indexOf('})();', a));
+    // ① 必须有测试可覆盖的钩子（否则离线测试无法钉住语言）。
+    assert.match(seg, /__HWB_FORCE_LANG/, '必须有测试可覆盖的语言钩子');
+    // ② 显式选择优先于 navigator（测试钩子在最前，它本身就是最高优先级的显式选择）。
+    //
+    // ⚠ 查的是**代码顺序**，所以先去掉注释——第一版直接 indexOf，被钩子上方那段
+    // 「Node 24 内置 navigator.language」的说明文字绊红（注释里先出现了这个词）。
+    const code = seg.replace(/\/\/[^\n]*/g, '');
+    assert.ok(code.indexOf('__HWB_FORCE_LANG') < code.indexOf('webcode-settings-lang'),
+      '测试钩子必须在最前（它是离线测试唯一能钉住语言的入口）');
+    assert.ok(code.indexOf('webcode-settings-lang') < code.indexOf('navigator'),
+      '显式选择必须排在 navigator 之前');
+    // ③ 兜底必须是 zh（不是 navigator 的结果）。
+    assert.match(seg, /return 'zh';/, '最后一档必须显式返回 zh（中文是正本）');
+    const tail = seg.slice(seg.lastIndexOf('navigator'));
+    assert.ok(!/return\s+nav\s*\.\s*startsWith/.test(tail) || /return 'zh'/.test(tail),
+      'navigator 只允许「明确是 en 才切英文」，其余一律留在 zh');
+  });
+});
