@@ -1950,7 +1950,17 @@ test('★ 0.19.4 站点目录右侧统一成账号下拉：真实头像/昵称 +
   assert.ok(/hwb-acct-glyph/.test(src), '抓不到头像必须回落站点标记');
   assert.ok(/\.hwb-acct-img\{[^}]*border-radius:50%/.test(src), '头像必须是圆框（与站点标记同列宽）');
   // ④ 底部固定一行「新账号」：**三个字**，且不许有括号补充
-  assert.ok(/\{ id: '__new__' \+ sid, label: '新账号'/.test(src), '「新账号」那一行缺失或文案被改长');
+  assert.ok(/\{ id: '__new__' \+ sid, label: t\('account\.new'\)/.test(src),
+    '「新账号」那一行缺失（应当引用 account.new 词条）');
+  // 0.22.5（F4）：文案迁到词典后，**「三个字、不许扩写」这条约束改在词典上验**——
+  // 这正是当初写死字面量想守住的东西，不能因为迁移就丢掉。
+  {
+    const { PANEL_MSG } = panelI18n;
+    assert.ok(PANEL_MSG['account.new'], 'account.new 必须在词典里');
+    assert.equal(PANEL_MSG['account.new'].zh, '新账号',
+      '「新账号」必须恰好三个字（这一行是固定宽度的下拉底行，扩写会挤掉账号行）');
+    assert.ok(!/[（(]/.test(PANEL_MSG['account.new'].zh), '「新账号」不许带括号补充');
+  }
   assert.ok(!/登录（打开桥自己的浏览器窗口）/.test(src), '带括号的长文案必须清掉');
   // ⑤ 新增账号只有一个服务端入口（槽位合法性只有 accounts.js 说了算）
   assert.ok(/apiSoft\('account-add'/.test(src), '「新账号」必须调服务端的 account-add，不许面板自己算空槽');
@@ -2547,8 +2557,21 @@ test('★ 0.22.5 连接态优先于登录态：连不上时色点不得仍是「
     const nextKind = src.indexOf("kind: '", a + 10);
     return src.slice(a, nextKind > 0 ? nextKind : src.indexOf('})();', a));
   };
-  for (const [kind, hint] of [['down', '本机网络'], ['blocked', '独立窗口'], ['error', '未能连接']]) {
-    assert.ok(segOf(kind).includes(hint), `${kind} 态的 tooltip 必须给出可核对的原因，并含「${hint}」这条出路`);
+  // 0.22.5（F4）：tooltip 已迁到 `t()`，不再有中文字面量。判据改成
+  // 「该 kind 那一段引用了对应词条，且词典 zh 值里确实含那条出路」——
+  // 仍然验证「用户能看到可核对的下一步」，只是经由词典。
+  const { PANEL_MSG } = panelI18n;
+  for (const [kind, hint, keys] of [
+    ['down', '本机', ['conn.downTitle', 'conn.downTail']],
+    ['blocked', '独立窗口', ['conn.blockedTail']],
+    ['error', '未能连接', ['conn.viewNotConnected']],
+  ]) {
+    const seg = segOf(kind);
+    assert.ok(keys.some((k) => seg.includes(`t('${k}')`)),
+      `${kind} 态的 tooltip 必须引用代词条（${keys.join(' / ')}）`);
+    const joined = keys.map((k) => (PANEL_MSG[k] && PANEL_MSG[k].zh) || '').join('');
+    assert.ok(joined.includes(hint),
+      `${kind} 态的词条里必须含「${hint}」这条出路（否则 tooltip 只说坏了，不给下一步）`);
   }
 
   // ⑤ 反向判据：不允许任何一处再用「裸 statusClass」决定色点（防止改回旧写法）。

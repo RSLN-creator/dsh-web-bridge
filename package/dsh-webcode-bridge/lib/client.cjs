@@ -210,6 +210,22 @@ window.__ModuleLoader__.load({
       'wait.scope': ['口径：只统计发送前的主动等待，不含模型思考与生成耗时（与输入框底下的药丸同源）。', 'Scope: only the active wait before sending; model thinking and generation are excluded (same source as the pill under the composer).'],
       'wait.firstCall': ['首次网页调用完成后显示实测数据', 'Measured data appears after the first web call'],
       'wait.noneShort': ['暂无记录', 'No records'],
+      'net.notJson': ["：响应不是 JSON（", ": the response is not JSON ("],
+      'gap.target': ["目标", "target"],
+      'stats.approxTps': [" 约 token/s", " ~token/s"],
+      'stats.firstToken': ["首字延迟", "First token"],
+      'stats.output': ["正文输出", "Output"],
+      'stats.speed': ["正文速度", "Output speed"],
+      'stats.total': ["总耗时", "Total time"],
+      'promptFile.openedBare': ["已用系统默认程序打开", "Opened with the system default app"],
+      'promptFile.missingShort': ["提示词文件还没生成——发送第一条消息后自动落盘。", "The prompt file is not written yet — it lands after the first message is sent."],
+      'update.stillOldCode': ["正在跑的进程里仍是旧代码（本项目最常见的「装了却没生效」）。", "The running process is still on the old code (the most common \"installed but not applied\" case in this project)."],
+      'panel.notOpen': ["面板尚未打开", "The panel is not open yet"],
+      'account.openFailed': ["打开登录窗口失败：", "Failed to open the sign-in window: "],
+      'account.windowFront': ["窗口已在，已置前", "The window was already open; brought to the front"],
+      'account.countSuffix': [" 个账号", " accounts"],
+      'account.new': ["新账号", "New account"],
+      'account.suffix': [" 账号", " account"],
       'account.loginHint': ["登录会打开浏览器窗口，请在窗口内完成一次性登录，成功后自动切回无头运行。", "Signing in opens a browser window; complete the one-time sign-in there and it switches back to headless automatically."],
       'setup.restoredGap': [" 已恢复为跟随全局间隔。", " restored to follow the global send gap."],
       'setup.restoredTransport': [" 已恢复为跟随全局投递形态。", " restored to follow the global delivery mode."],
@@ -399,6 +415,8 @@ window.__ModuleLoader__.load({
       'conn.unreachableHint': ["这是本机网络/代理或站点地区策略的问题，镜像与独立窗口都会受影响。", "This is a local network/proxy or site region policy issue; both the mirror and the separate window are affected."],
       'conn.tryWindow': ["仍要尝试独立窗口", "Try the separate window anyway"],
       'conn.blockedInline': [" 拦截了内嵌镜像（HTTP ", " blocked the embedded mirror (HTTP "],
+      'conn.blockedTitle': ["站点把这层内嵌镜像拦成了 HTTP ", "The site blocked this embedded mirror with HTTP "],
+      'conn.blockedTail': ["（与登录态无关）——请改用「独立窗口」打开", " (unrelated to sign-in) — open it in a separate window instead"],
       'conn.blockedInlineTail': ["），与登录态无关——请用「独立窗口」打开；若仍未登录，请先在上方完成登录。", " — unrelated to sign-in; open it in a separate window. If you are still signed out, sign in above first."],
       'conn.webChat': [" 网页对话", " web chat"],
       'conn.proxyFailed': ["网页代理加载失败，请确认中继服务已启动", "Failed to load the page proxy; make sure the relay service is running"],
@@ -420,6 +438,14 @@ window.__ModuleLoader__.load({
       'panel.description': ["按站点打开网页，一个站点一个标签，可并列多个", "Open a page per site, one tab each, several side by side"],
       'panel.reload': ["刷新网页", "Reload page"],
       'panel.toggleWindow': ["切换独立窗口", "Toggle separate window"],
+      'session.recentPrefix': ["（最近：", " (latest: "],
+      'session.recentCharsPrefix': ["，", ", "],
+      'session.recentCharsSuffix': [" 字）", " chars)"],
+      'session.endReasonPrefix': ["；本轮收束方式：", "; this turn ended by: "],
+      'session.webTimeout': ["本轮网页侧超时", "the web side timed out this turn"],
+      'session.noSessionId': ["；该站点的地址栏里没有会话 id，桥无法导航回既有对话，只能整段重开", "; this site's address bar carries no conversation id, so the bridge cannot navigate back to the existing conversation and must reopen it whole"],
+      'conn.downTitle': ["桥无法从本机连到", "The bridge cannot reach"],
+      'conn.downTail': ["）——这是本机网络/代理或站点地区策略，与登录态无关", ") — this is a local network/proxy or site region policy issue, unrelated to sign-in"],
       'setup.openGithub': ["在 GitHub 打开项目主页（新标签）", "Open the project home page on GitHub (new tab)"],
       'setup.siteGapTitle': ["该站点两次发送之间的最小间隔（毫秒）", "Minimum gap between two sends to this site (ms)"],
       'setup.clearSiteGap': ["删除该站点的覆盖，回落到上面的全局间隔", "Remove this site's override and fall back to the global gap above"],
@@ -562,7 +588,7 @@ window.__ModuleLoader__.load({
     async function api(action, body, timeoutMs = 30000) {
       const r = await request(action, body, timeoutMs);
       if (r.failure) throw new Error(r.failure);
-      if (r.data === null) throw new Error('HTTP ' + r.response.status + '：响应不是 JSON（' + r.ctype + '）');
+      if (r.data === null) throw new Error('HTTP ' + r.response.status + t('net.notJson') + r.ctype + '）');
       return r.data;
     }
 
@@ -725,7 +751,7 @@ window.__ModuleLoader__.load({
       // 不标出用的是哪把尺子，用户只能看到「等待不是按我设的来」而无法定位。
       const replyBasis = m.gapBasis === 'end-to-start';
       const sinceLabel = replyBasis ? '距上次回复完成 ' : '距上次发送 ';
-      if (m.gapTargetMs > 0) parts.push('目标 ' + (m.gapTargetMs >= 1000 ? (m.gapTargetMs / 1000).toFixed(1) + ' s' : m.gapTargetMs + ' ms'));
+      if (m.gapTargetMs > 0) parts.push(t('gap.target') + ' ' + (m.gapTargetMs >= 1000 ? (m.gapTargetMs / 1000).toFixed(1) + ' s' : m.gapTargetMs + ' ms'));
       if (m.gapBasis) parts.push(replyBasis ? '基准 距上次回复完成' : '基准 距上次发出');
       if (m.sincePrevSendMs != null) {
         const secs = (m.sincePrevSendMs / 1000).toFixed(1) + ' s';
@@ -740,7 +766,7 @@ window.__ModuleLoader__.load({
       const measured = metrics.timing === 'measured';
       const ms = v => v == null ? '--' : (v >= 1000 ? (v / 1000).toFixed(1) + ' s' : v + ' ms');
       const tpsText = metrics.responseTps == null ? '--'
-        : metrics.responseTps.toFixed(1) + (metrics.tokensEstimated ? ' 约 token/s' : ' token/s');
+        : metrics.responseTps.toFixed(1) + (metrics.tokensEstimated ? t('stats.approxTps') : ' token/s');
       return h('div', { className: 'hwb-metrics' },
         h('div', { className: 'hwb-metrics-head' },
           h('span', { className: 'hwb-badge' + (measured ? ' measured' : '') }, measured ? '实测' : '估算'),
@@ -755,11 +781,11 @@ window.__ModuleLoader__.load({
           text: ms(metrics.sendWaitMs) + gapNote(metrics),
           max: BAR_MAX_MS, tone: 'ok',
         }),
-        h(Bar, { label: '首字延迟', value: metrics.firstTokenMs, text: ms(metrics.firstTokenMs), max: BAR_MAX_MS }),
+        h(Bar, { label: t('stats.firstToken'), value: metrics.firstTokenMs, text: ms(metrics.firstTokenMs), max: BAR_MAX_MS }),
         h(Bar, { label: '可观测思考', value: metrics.thinkingMs, text: metrics.thinkingMs == null ? '网页未提供' : ms(metrics.thinkingMs), max: BAR_MAX_MS }),
-        h(Bar, { label: '正文输出', value: metrics.responseMs, text: ms(metrics.responseMs), max: BAR_MAX_MS }),
-        h(Bar, { label: '正文速度', value: metrics.responseTps, text: tpsText, max: BAR_MAX_TPS, tone: 'ok' }),
-        h(Bar, { label: '总耗时', value: metrics.durationMs, text: ms(metrics.durationMs), max: BAR_MAX_MS }));
+        h(Bar, { label: t('stats.output'), value: metrics.responseMs, text: ms(metrics.responseMs), max: BAR_MAX_MS }),
+        h(Bar, { label: t('stats.speed'), value: metrics.responseTps, text: tpsText, max: BAR_MAX_TPS, tone: 'ok' }),
+        h(Bar, { label: t('stats.total'), value: metrics.durationMs, text: ms(metrics.durationMs), max: BAR_MAX_MS }));
     }
 
     /**
@@ -1124,7 +1150,7 @@ window.__ModuleLoader__.load({
         'aria-haspopup': 'menu',
         'aria-expanded': open,
         'aria-label': t('search.label') + '：' + label,
-        title: '联网搜索 · ' + label + '：' + ({
+        title: t('search.label') + ' · ' + label + '：' + ({
           auto: t('search.autoDesc'),
           on: t('search.onDesc'),
           off: t('search.offDesc'),
@@ -1518,9 +1544,9 @@ window.__ModuleLoader__.load({
         // 这里此前也用 `api()`，`ok:false` 时直接抛，映射表走不到，界面显示整段 JSON。
         const r = await apiSoft('prompt-file', { siteId });
         const data = r.data || null;
-        if (r.ok && data && data.ok) { put('已用系统默认程序打开'); return; }
+        if (r.ok && data && data.ok) { put(t('promptFile.openedBare')); return; }
         const codes = {
-          PROMPT_FILE_MISSING: '提示词文件还没生成——发送第一条消息后自动落盘。',
+          PROMPT_FILE_MISSING: t('promptFile.missingShort'),
           PROMPT_STORE_OFF: t('promptFile.storeOff'),
           OPEN_UNAVAILABLE: t('promptFile.openUnavailable'),
           OPEN_FAILED: t('promptFile.openFailed'),
@@ -2621,7 +2647,7 @@ window.__ModuleLoader__.load({
             setUpdateNotice({
               tone: 'ok',
               text: '已装 v' + target + '。**请重启 dsh web** —— 安装只换了磁盘上的文件，'
-                + '正在跑的进程里仍是旧代码（本项目最常见的「装了却没生效」）。',
+                + t('update.stillOldCode'),
             });
           } else {
             setUpdateNotice({ tone: 'bad', text: '更新失败：' + ((r && (r.error || r.output)) || '未知原因') });
@@ -3109,13 +3135,13 @@ window.__ModuleLoader__.load({
           h('h3', { className: 'hwb-group first' }, t('setup.promptDelivery')),
           h('div', { className: 'hwb-row' }, h('span', { className: 'hwb-row-label' }, t('setup.transport')),
             h('div', { className: 'hwb-row-main' },
-              h('label', { className: 'hwb-consent', key: 'pt-attach', title: '超过阈值的正文改为附件上传；任何一步失败都自动回落纯文本' },
+              h('label', { className: 'hwb-consent', key: 'pt-attach', title: t('setup.attachTitle') },
                 h('input', {
                   type: 'radio', name: 'hwb-prompt-transport', checked: promptTransport === 'attach', disabled: pending,
                   onChange: () => setPromptTransport('attach'),
                 }),
                 h('span', null, t('setup.deliverAttach'))),
-              h('label', { className: 'hwb-consent', key: 'pt-inline', title: '正文逐字写进网页输入框（旧行为）' },
+              h('label', { className: 'hwb-consent', key: 'pt-inline', title: t('setup.inlineTitle') },
                 h('input', {
                   type: 'radio', name: 'hwb-prompt-transport', checked: promptTransport === 'inline', disabled: pending,
                   onChange: () => setPromptTransport('inline'),
@@ -3168,15 +3194,15 @@ window.__ModuleLoader__.load({
           driver?.recoveredTurns > 0 && h('p', { className: 'hwb-hint' },
             '网页流未收尾但内容已保住 ' + driver.recoveredTurns + ' 次'
             + (driver.lastRecovered
-              ? '（最近：' + driver.lastRecovered.reason
+              ? t('session.recentPrefix') + driver.lastRecovered.reason
                 + (driver.lastRecovered.status ? '/' + driver.lastRecovered.status : '')
-                + '，' + driver.lastRecovered.chars + ' 字）'
+                + t('session.recentCharsPrefix') + driver.lastRecovered.chars + t('session.recentCharsSuffix')
               : '')
             + (driver.lastEndReason && driver.lastEndReason !== 'finished'
-              ? '；本轮收束方式：' + driver.lastEndReason
+              ? t('session.endReasonPrefix') + driver.lastEndReason
               : '')),
           driver?.lastEndReason === 'timeout' && h('p', { className: 'hwb-hint' },
-            '本轮网页侧超时'
+            t('session.webTimeout')
             + (driver.lastTimeoutScene
               ? '（捕获链' + (driver.lastTimeoutScene.captureAlive ? '在' : '缺失')
                 + '，页面回复 ' + (driver.lastTimeoutScene.replyChars || 0) + ' 字）'
@@ -3187,13 +3213,13 @@ window.__ModuleLoader__.load({
           driver?.sessionLostCount > 0 && h('p', { className: 'hwb-hint' },
             '网页会话已丢失 ' + driver.sessionLostCount + ' 次（桥已按「重放首轮整段」自愈）'
             + (driver.lastSessionLost
-              ? '（最近：' + (driver.lastSessionLost.siteId || '?')
+              ? t('session.recentPrefix') + (driver.lastSessionLost.siteId || '?')
                 + '，' + (driver.lastSessionLost.reason === 'no-stored-session'
                   ? '本地会话槽为空' : '站点没有可用的会话地址形状')
                 + '）'
               : '')
             + (driver.lastSessionLost?.reason === 'site-has-no-conversation-url-shape'
-              ? '；该站点的地址栏里没有会话 id，桥无法导航回既有对话，只能整段重开'
+              ? t('session.noSessionId')
               : '')),
 
         !settingsTab && h('div', { className: 'hwb-card' },
@@ -3270,8 +3296,8 @@ window.__ModuleLoader__.load({
     const actions = {
       handlers: null,
       currentSite() { return this.handlers?.siteId() ?? null; },
-      reload() { return this.handlers ? this.handlers.reload() : { ok: false, reason: '面板尚未打开' }; },
-      toggleWindow() { return this.handlers ? this.handlers.toggleWindow() : { ok: false, reason: '面板尚未打开' }; },
+      reload() { return this.handlers ? this.handlers.reload() : { ok: false, reason: t('panel.notOpen') }; },
+      toggleWindow() { return this.handlers ? this.handlers.toggleWindow() : { ok: false, reason: t('panel.notOpen') }; },
       bind(h) { this.handlers = h; return () => { if (this.handlers === h) this.handlers = null; }; },
     };
 
@@ -3737,8 +3763,8 @@ window.__ModuleLoader__.load({
         // `slotOf` 把 `glm#2` 拆成 `{siteId, slot}`——服务端 `accountKeyOf` 要的就是
         // 这个形状。不能自己拼 `{siteId: 'glm#2'}`：那样会绕过拆分而找不到站点。
         const r = await apiSoft('window', { ...slotOf(acctKey), action: 'open' }, 120000);
-        if (!r.ok) setNotice({ kind: 'bad', text: '打开登录窗口失败：' + r.error });
-        else if (r.data?.alreadyOpen) setNotice({ kind: 'ok', text: '窗口已在，已置前' });
+        if (!r.ok) setNotice({ kind: 'bad', text: t('account.openFailed') + r.error });
+        else if (r.data?.alreadyOpen) setNotice({ kind: 'ok', text: t('account.windowFront') });
         else setNotice({ kind: 'ok', text: '已打开 ' + siteName(sid) + ' 登录窗口' });
         // 只摘掉**自己**这一个账号：其它在途的必须保持忙碌（见上面那段理由）。
         setBusyAccounts((prev) => prev.filter((x) => x !== acctKey));
@@ -3936,7 +3962,7 @@ window.__ModuleLoader__.load({
                 // 说明行**只在多账号时出现**：官方 `TerminalGuide` 也是
                 // `description !== undefined && …` 才画第二行。单账号站点给一句
                 // 「1 个账号」是噪音，不如让它长得像左栏那些朴素行。
-                multi && h('span', { className: 'hwb-site-desc' }, accounts.length + ' 个账号')));
+                multi && h('span', { className: 'hwb-site-desc' }, accounts.length + t('account.countSuffix'))));
             // 每一行都给**同一种右侧下拉**（对齐「新建终端」框右侧的选择形态）。
             //
             // 为什么单账号站点也要给：没有它，「给这个站点加第二个账号」就没有入口——
@@ -3983,7 +4009,7 @@ window.__ModuleLoader__.load({
                   // 文案按用户要求压到三个字（「新账号」），括号补充一律去掉。
                   // `disabled` 是**必须的**：只改文案会让这一项看起来仍可点，
                   // 连点会为同一个槽拉起多个窗口（官方 Menu 的 item 支持 disabled）。
-                  { id: '__new__' + sid, label: '新账号', disabled: isBusy('__new__' + sid) },
+                  { id: '__new__' + sid, label: t('account.new'), disabled: isBusy('__new__' + sid) },
                 ],
                 onClose: () => setOpenId(''),
                 onSelect: (key) => {
@@ -3994,7 +4020,7 @@ window.__ModuleLoader__.load({
                 },
                 anchor: h(Button, {
                   variant: 'ghost', className: 'hwb-site-trigger',
-                  'aria-label': siteName(sid) + ' 账号',
+                  'aria-label': siteName(sid) + t('account.suffix'),
                   'aria-haspopup': 'menu', 'aria-expanded': expanded,
                   onClick: () => {
                     const next = expanded ? '' : sid;
@@ -4315,18 +4341,18 @@ window.__ModuleLoader__.load({
           const p = unreachable(siteId);
           return {
             kind: 'down', label: t('conn.down'),
-            title: '桥无法从本机连到 ' + (p.origin || siteName(siteId)) + '（'
-              + (p.reason || ('HTTP ' + p.status)) + '）——这是本机网络/代理或站点地区策略，与登录态无关',
+            title: t('conn.downTitle') + ' ' + (p.origin || siteName(siteId)) + '（'
+              + (p.reason || ('HTTP ' + p.status)) + t('conn.downTail'),
           };
         }
         if (frameBlocked) {
           return {
             kind: 'blocked', label: t('conn.blocked'),
-            title: '站点把这层内嵌镜像拦成了 HTTP ' + active.status + '（与登录态无关）——请改用「独立窗口」打开',
+            title: t('conn.blockedTitle') + active.status + t('conn.blockedTail'),
           };
         }
         if (connectError) {
-          return { kind: 'error', label: t('conn.error'), title: '浏览器视图未能连接：' + connectError };
+          return { kind: 'error', label: t('conn.error'), title: t('conn.viewNotConnected') + connectError };
         }
         if (!active.ready) return { kind: 'loading', label: t('conn.loading'), title: '网页已挂载，正在等待页面加载完成…' };
         return { kind: 'ok', label: null, title: '' };
@@ -5487,7 +5513,7 @@ window.__ModuleLoader__.load({
             kind: SITE_KIND,
             multiple: true,
             priority: 'extension',
-            title: () => 'Web 站点',
+            title: () => t('panel.webSites'),
           });
         } catch (e) { warn('sidebarRightTabs.register (site)', e); }
       });
