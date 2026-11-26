@@ -219,6 +219,40 @@ window.__ModuleLoader__.load({
       'wait.noCalls': ['尚无调用记录（完成一次生成后此处显示实测速度）', 'No calls yet (measured speed appears after one generation)'],
       'wait.firstCall': ['首次网页调用完成后显示实测数据', 'Measured data appears after the first web call'],
       'wait.noneShort': ['暂无记录', 'No records'],
+      'tools.dialogLead': ['开启后，桥会在网页会话的首条消息里注入本地工具调用教学（提示词注入）：网页模型将能够', 'When on, the bridge injects local tool-calling instructions into the first message of the web conversation (prompt injection): the web model will be able to'],
+      'tools.propose': ['提议', 'propose'],
+      'tools.dialogLeadTail': ['调用你本机的工具——真正的执行与逐次审批仍由 DSH 的权限系统完成。', 'calls to tools on your machine — the actual execution and per-call approval still go through DSH\'s permission system.'],
+      'tools.dialogKeepOff': ['保持关闭（默认）时，桥只做纯网页会话：网页模型收到你的原话，与浏览器一字不差。', 'Left off (the default), the bridge is a pure web session: the web model receives exactly your words, identical to the browser.'],
+      'tools.enabling': ['开启中…', 'Enabling…'],
+      'tools.stillEnable': ['仍要开启', 'Enable anyway'],
+      'tools.reading': ['读取中', 'Reading'],
+      'tools.onShort': ['开', 'On'],
+      'tools.offShort': ['关', 'Off'],
+      'tools.label': ['本地工具调用', 'Local tool calling'],
+      'tools.readingTitle': ['正在读取当前状态…', 'Reading current state…'],
+      'tools.offTitle': ['本地工具调用已关闭（默认，纯网页会话）。开启会先弹出安全确认', 'Local tool calling is off (default: pure web session). Turning it on asks for a safety confirmation first'],
+      'wait.title': ["等待发送统计", "Wait statistics"],
+      'wait.none': ["本会话尚无等待记录。", "No waits recorded in this session yet."],
+      'wait.titleAria': ["等待发送统计", "Wait statistics"],
+      'common.saveFailed': ["保存失败", "Save failed"],
+      'search.label': ["联网搜索", "Web search"],
+      'search.confirmBody': ["开启后，桥会在下一次发送前点击网页的联网搜索开关并回读确认。你的问题与搜索内容会经站点与搜索引擎处理——比纯网页对话多一份外发。", "When on, the bridge clicks the site's web-search toggle before the next send and reads it back. Your question and the search terms are processed by the site and a search engine — one extra outbound path compared with plain web chat."],
+      'tools.confirmTitle': ["开启本地工具调用", "Turn on local tool calling"],
+      'tools.dialogRisk': ["注入内容对站点可见；与浏览器原样对话相比，被站点识别为自动化的面会变宽。", "The injected text is visible to the site; compared with a plain browser conversation this widens the surface for being flagged as automation."],
+      'net.emptyResponse': ["响应为空", "Empty response"],
+      'source.service': ["来源：AgentTeams 服务", "Source: AgentTeams service"],
+      'source.ledger': ["来源：桥自有任务台账（.webcode-tasks/ledger.json）", "Source: the bridge's own task ledger (.webcode-tasks/ledger.json)"],
+      'source.disk': ["来源：磁盘状态（AgentTeams 未提供实时数据）", "Source: on-disk state (AgentTeams provided no live data)"],
+      'common.unreadable': ["读不到", "Unreadable"],
+      'basis.probeBad': ["命中站点未登录特征", "Matched the site's signed-out marker"],
+      'basis.probeOk': ["命中站点登录特征", "Matched the site's signed-in marker"],
+      'basis.probeFallback': ["站点登录特征未命中，回退输入框判定", "No login marker matched; fell back to the composer check"],
+      'basis.inputFallback': ["按输入框存在与否推断（该站点未声明登录特征）", "Inferred from composer presence (the site declares no login marker)"],
+      'basis.stale': ["旧版本结论，已被忽略", "Verdict from an older version; ignored"],
+      'basis.unverified': ["尚未核验", "Not verified yet"],
+      'basis.cached': ["（来自重启前的核验缓存，登录态实际存在 profile 里）", " (cached from before the restart; the session lives in the profile)"],
+      'wait.noCalls': ["尚无调用记录（完成一次生成后此处显示实测速度）", "No calls yet (measured speed appears after one generation)"],
+      'stats.sendWait': ["发送前等待", "Pre-send wait"],
       'setup.followGlobalTitle': ["跟随全局页那一档（未覆盖时就是这个）", "Follow the global setting (this is what applies when not overridden)"],
       'setup.attachTitle': ["超过阈值的正文改为附件上传；任何一步失败都自动回落纯文本", "Over-threshold bodies are delivered as a file attachment; any failing step falls back to plain text automatically"],
       'setup.inlineTitle': ["正文逐字写进网页输入框（旧行为）", "Write the body verbatim into the page composer (previous behaviour)"],
@@ -409,7 +443,7 @@ window.__ModuleLoader__.load({
       }
       const reason = (data && (data.error || data.message)) || parseError
         || (text ? text.slice(0, 200) : '')
-        || (response.ok ? '响应为空' : 'HTTP ' + response.status);
+        || (response.ok ? t('net.emptyResponse') : 'HTTP ' + response.status);
       const failure = response.ok && data && data.ok !== false
         ? null
         : 'HTTP ' + response.status + (response.statusText ? ' ' + response.statusText : '') + '：' + reason;
@@ -469,12 +503,12 @@ window.__ModuleLoader__.load({
      * @returns {string|null} 要显示的文案，或 null（不渲染）
      */
     function sourceText(src) {
-      if (src === 'service') return '来源：AgentTeams 服务';
+      if (src === 'service') return t('source.service');
       // 0.19.0 对账 262（roster.js `projectTasks` 落库回落分支把 `source` 置成
       // `'ledger'`，此前这里没有该键的映射 → 路基任务板最常见的来源反而**不显示**
       // 出处标注，看起来像「数据来源不明」。补上：`ledger` = 桥自有任务台账。
-      if (src === 'ledger') return '来源：桥自有任务台账（.webcode-tasks/ledger.json）';
-      if (src === 'disk') return '来源：磁盘状态（AgentTeams 未提供实时数据）';
+      if (src === 'ledger') return t('source.ledger');
+      if (src === 'disk') return t('source.disk');
       return null;
     }
 
@@ -521,7 +555,7 @@ window.__ModuleLoader__.load({
      */
     function formatStamp(ms) {
       const n = Number(ms);
-      if (!Number.isFinite(n) || n <= 0) return '读不到';
+      if (!Number.isFinite(n) || n <= 0) return t('common.unreadable');
       return new Date(n).toLocaleString();
     }
     const SITE_ORIGINS = {
@@ -542,16 +576,16 @@ window.__ModuleLoader__.load({
     // 后端一直在 status 里给 loginBasis / loginCheckedAt，但 0.12.9 的 UI 把它
     // 丢了，于是「未登录」看起来像凭空断言。这里把它变成可判断的依据说明。
     const LOGIN_BASIS_TEXT = {
-      'probe-bad': '命中站点未登录特征',
-      'probe-ok': '命中站点登录特征',
-      'probe-fallback': '站点登录特征未命中，回退输入框判定',
-      'input-fallback': '按输入框存在与否推断（该站点未声明登录特征）',
-      stale: '旧版本结论，已被忽略',
+      'probe-bad': t('basis.probeBad'),
+      'probe-ok': t('basis.probeOk'),
+      'probe-fallback': t('basis.probeFallback'),
+      'input-fallback': t('basis.inputFallback'),
+      stale: t('basis.stale'),
     };
     function basisText(s) {
-      const basis = LOGIN_BASIS_TEXT[s?.loginBasis] || '尚未核验';
+      const basis = LOGIN_BASIS_TEXT[s?.loginBasis] || t('basis.unverified');
       const when = s?.loginCheckedAt ? new Date(s.loginCheckedAt).toLocaleString() : '';
-      const cached = s?.loggedInCached ? '（来自重启前的核验缓存，登录态实际存在 profile 里）' : '';
+      const cached = s?.loggedInCached ? t('basis.cached') : '';
       return '判定依据：' + basis + cached + (when ? ' · ' + when + ' 核验' : '');
     }
 
@@ -594,7 +628,7 @@ window.__ModuleLoader__.load({
     }
 
     function Metrics({ metrics }) {
-      if (!metrics) return h('span', { className: 'hwb-hint' }, '尚无调用记录（完成一次生成后此处显示实测速度）');
+      if (!metrics) return h('span', { className: 'hwb-hint' }, t('wait.noCalls'));
       const measured = metrics.timing === 'measured';
       const ms = v => v == null ? '--' : (v >= 1000 ? (v / 1000).toFixed(1) + ' s' : v + ' ms');
       const tpsText = metrics.responseTps == null ? '--'
@@ -609,7 +643,7 @@ window.__ModuleLoader__.load({
         // 「好像不是按我设置的来」的观感来源之一。现在只要拿到了目标值或实测
         // 间隔就显示，并把「没等待」的原因写清楚。
         (metrics.gapTargetMs > 0 || metrics.sendWaitMs > 0 || metrics.rateLimitRetries > 0 || metrics.sincePrevSendMs != null) && h(Bar, {
-          label: '发送前等待', value: metrics.sendWaitMs,
+          label: t('stats.sendWait'), value: metrics.sendWaitMs,
           text: ms(metrics.sendWaitMs) + gapNote(metrics),
           max: BAR_MAX_MS, tone: 'ok',
         }),
@@ -850,14 +884,14 @@ window.__ModuleLoader__.load({
       // body（官方的做法，也是「左边缘对齐」成立的前提），不能就内联回落。
       const panel = h('div', {
         className: 'hwb-waitpanel', ref: panelRef,
-        role: 'dialog', 'aria-label': '等待发送统计',
+        role: 'dialog', 'aria-label': t('wait.title'),
         // 首帧还没有测量结果时**先隐藏但参与布局**（官方 MEASURE_STYLE 的同一条
         // 思路）：直接给一个默认 left/top 会让面板先闪一下再跳到药丸左边。
         style: pos || { visibility: 'hidden', left: 0, top: 0 },
       },
         h('div', { className: 'hwb-waitpanel-head' },
           h('span', { className: 'hwb-waitpanel-title' },
-            h(IconWait, { size: 14 }), '等待发送统计'),
+            h(IconWait, { size: 14 }), t('wait.title')),
           // 0.19.34：标题右侧那个数就是**在途实时读数**本身，不再另起一行。
           //
           // 用户原话：「移除突然出现的：正在等待发送 Ns，改为实时更新面板顶部
@@ -878,7 +912,7 @@ window.__ModuleLoader__.load({
           ? h('dl', { className: 'hwb-waitpanel-grid' },
             rows.map(r => h('div', { key: r.label, className: 'hwb-waitpanel-row' },
               h('dt', null, r.label), h('dd', null, r.value))))
-          : h('p', { className: 'hwb-hint' }, '本会话尚无等待记录。'));
+          : h('p', { className: 'hwb-hint' }, t('wait.none')));
       // portal 可用性：`createPortal` 与官方定位钩子**都**在，才走官方那条路。
       // 只有 createPortal 而拿不到坐标，面板会停在左上角；两个都没有时内联的面板
       // 至少还是贴着药丸的（旧行为，可解释）。降级不是崩溃。
@@ -892,8 +926,8 @@ window.__ModuleLoader__.load({
         h('button', {
           type: 'button', className: 'hwb-waitpill',
           'aria-haspopup': 'dialog', 'aria-expanded': open,
-          'aria-label': '等待发送统计：' + label,
-          title: '等待发送统计',
+          'aria-label': t('wait.title') + '：' + label,
+          title: t('wait.title'),
           onClick: () => setOpen(v => !v),
         },
           h(IconWait, { size: 14 }),
@@ -961,7 +995,7 @@ window.__ModuleLoader__.load({
         setNotice('');
         apiSoft('composer-search', { sessionId, mode: m }, 15000).then(r => {
           setPending(false);
-          if (!r.ok) { setNotice(r.error || '保存失败'); return; }
+          if (!r.ok) { setNotice(r.error || t('common.saveFailed')); return; }
           setState(r.data);
           setNotice(r.data && r.data.note ? r.data.note : '');
         });
@@ -981,7 +1015,7 @@ window.__ModuleLoader__.load({
         className: 'hwb-modetrigger',
         'aria-haspopup': 'menu',
         'aria-expanded': open,
-        'aria-label': '联网搜索：' + label,
+        'aria-label': t('search.label') + '：' + label,
         title: '联网搜索 · ' + label + '：' + ({
           auto: t('search.autoDesc'),
           on: t('search.onDesc'),
@@ -995,7 +1029,7 @@ window.__ModuleLoader__.load({
         },
       },
         h('span', { className: 'hwb-modetrigger-icon', 'aria-hidden': true }, h(IconGlobe, { size: 14 })),
-        h('span', { className: 'hwb-modetrigger-label' }, '联网搜索 · ' + label),
+        h('span', { className: 'hwb-modetrigger-label' }, t('search.label') + ' · ' + label),
         h('span', { className: 'hwb-modechevron' + (open ? ' open' : ''), 'aria-hidden': true }, h(IconChevronDown, { size: 14 })));
       return h('span', { className: 'hwb-modewrap' },
         canMenu ? h(Menu, {
@@ -1016,7 +1050,7 @@ window.__ModuleLoader__.load({
           title: t('search.confirmTitle'),
           // 风险披露不压缩：这是用户「知道自己在多外发什么」的唯一依据。
           // 0.22.4 只把重复的「与纯网页对话相比」并进一句，事实一条没少。
-          description: '开启后，桥会在下一次发送前点击网页的联网搜索开关并回读确认。你的问题与搜索内容会经站点与搜索引擎处理——比纯网页对话多一份外发。',
+          description: t('search.confirmBody'),
           acknowledgeLabel: t('search.ack'),
           cancelLabel: t('common.cancel'),
           closeLabel: t('common.close'),
@@ -1077,21 +1111,21 @@ window.__ModuleLoader__.load({
      */
     function ToolsEnableDialog({ open, busy, onConfirm, onCancel }) {
       if (!open) return null;
-      const card = h('div', { className: 'hwb-modal-content', role: 'dialog', 'aria-modal': 'true', 'aria-label': '开启本地工具调用' },
+      const card = h('div', { className: 'hwb-modal-content', role: 'dialog', 'aria-modal': 'true', 'aria-label': t('tools.confirmTitle') },
         h('div', { className: 'hwb-modal-header' },
-          h('h3', { className: 'hwb-tools-dialog-title' }, h(IconAlert, { size: 16 }), '开启本地工具调用？')),
+          h('h3', { className: 'hwb-tools-dialog-title' }, h(IconAlert, { size: 16 }), t('tools.confirmTitle') + '？')),
         h('div', { className: 'hwb-modal-form' },
           h('p', { className: 'hwb-tools-dialog-lead' },
-            '开启后，桥会在网页会话的首条消息里注入本地工具调用教学（提示词注入）：网页模型将能够',
-            h('b', null, '提议'), '调用你本机的工具——真正的执行与逐次审批仍由 DSH 的权限系统完成。'),
+            t('tools.dialogLead'),
+            h('b', null, t('tools.propose')), t('tools.dialogLeadTail')),
           h('p', { className: 'hwb-hint' },
-            '注入内容对站点可见；与浏览器原样对话相比，被站点识别为自动化的面会变宽。'),
+            t('tools.dialogRisk')),
           h('p', { className: 'hwb-hint' },
-            '保持关闭（默认）时，桥只做纯网页会话：网页模型收到你的原话，与浏览器一字不差。'),
+            t('tools.dialogKeepOff')),
           h('div', { className: 'hwb-modal-actions' },
-            h('button', { type: 'button', disabled: busy, onClick: onCancel }, '取消'),
+            h('button', { type: 'button', disabled: busy, onClick: onCancel }, t('common.cancel')),
             h('button', { type: 'button', className: 'hwb-btn-primary', disabled: busy, onClick: onConfirm },
-              busy ? '开启中…' : '仍要开启'))));
+              busy ? t('tools.enabling') : t('tools.stillEnable')))));
       // 降级不是崩溃（0.16.23 立的规矩）：react-dom 缺位（老宿主/测试桩）时内联渲染
       // ——弹窗贴在卡片/药丸旁边而不是屏幕中央，确认语义完整，绝不在渲染期抛错。
       const overlay = h('div', {
@@ -1145,7 +1179,7 @@ window.__ModuleLoader__.load({
           setOn(r && r.toolsEnabled === true);
           setConfirming(false);
           setDialog(false);
-        }).catch(e => { setNotice(e.message || '保存失败'); })
+        }).catch(e => { setNotice(e.message || t('common.saveFailed')); })
           .then(() => setPending(false));
       };
       const choose = (id) => {
@@ -1159,16 +1193,16 @@ window.__ModuleLoader__.load({
         }
         apply(false);
       };
-      const label = on === null ? '读取中' : on ? '开' : '关';
+      const label = on === null ? t('tools.reading') : on ? t('tools.onShort') : t('tools.offShort');
       const trigger = h('button', {
         type: 'button',
         className: 'hwb-modetrigger',
         'aria-haspopup': 'menu',
         'aria-expanded': open,
-        'aria-label': '本地工具调用：' + label,
-        title: on === null ? '正在读取当前状态…'
+        'aria-label': t('tools.label') + '：' + label,
+        title: on === null ? t('tools.readingTitle')
           : on ? '本地工具调用已开启：网页模型可提议调用本机工具，执行与逐次审批仍由 DSH 完成。选择「关闭」回到纯网页会话（下一次发送起生效）'
-            : '本地工具调用已关闭（默认，纯网页会话）。开启会先弹出安全确认',
+            : t('tools.offTitle'),
         disabled: pending || on === null,
         onClick: () => {
           if (canMenu) { setOpen(v => !v); return; }
