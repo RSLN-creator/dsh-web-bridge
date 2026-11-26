@@ -387,6 +387,25 @@ window.__ModuleLoader__.load({
       'toolbar.openInBridgeAria': ["在桥自带的浏览器窗口打开并登录", "Open and sign in inside the bridge's own window"],
       'toolbar.splitAria': ["在新面板中打开", "Open in a new pane"],
       'toolbar.floatAria': ["打开为浮动面板", "Open as a floating panel"],
+      'toolbar.closeWindowShort': ["收起独立窗口", "Close separate window"],
+      'toolbar.openWindowShort': ["打开独立窗口", "Open separate window"],
+      'toolbar.split': ["在新面板中打开（可同时看两个不同站点）", "Open in a new pane (two sites side by side)"],
+      'toolbar.float': ["打开为浮动面板（可拖拽、可同时开多个）", "Open as a floating panel (draggable, multiple allowed)"],
+      'browser.needBody': ["未找到可用的浏览器。插件自带 Chromium 需要下载一次。", "No usable browser found. The bundled Chromium must be downloaded once."],
+      'conn.unreachableTitle': ["本机网络不可达", "Network unreachable from this machine"],
+      'conn.reprobe': ["重新探活", "Probe again"],
+      'conn.useWindow': ["改用独立窗口打开", "Open in a separate window"],
+      'conn.viewNotConnected': ["浏览器视图未能连接：", "Browser view could not connect: "],
+      'conn.unreachableHint': ["这是本机网络/代理或站点地区策略的问题，镜像与独立窗口都会受影响。", "This is a local network/proxy or site region policy issue; both the mirror and the separate window are affected."],
+      'conn.tryWindow': ["仍要尝试独立窗口", "Try the separate window anyway"],
+      'conn.blockedInline': [" 拦截了内嵌镜像（HTTP ", " blocked the embedded mirror (HTTP "],
+      'conn.blockedInlineTail': ["），与登录态无关——请用「独立窗口」打开；若仍未登录，请先在上方完成登录。", " — unrelated to sign-in; open it in a separate window. If you are still signed out, sign in above first."],
+      'conn.webChat': [" 网页对话", " web chat"],
+      'conn.proxyFailed': ["网页代理加载失败，请确认中继服务已启动", "Failed to load the page proxy; make sure the relay service is running"],
+      'conn.loadingFrame': ["正在加载 ", "Loading "],
+      'conn.loadingFrameSuffix': [" 网页…", " page…"],
+      'toolbar.openInBridge': ["在桥自带的浏览器窗口中打开此站点（这里的登录会被保存并用于自动化；官方内置浏览器是独立 iframe，在那里登录桥不会知道）", "Open this site in the bridge's own window (its sign-in is saved for automation; the built-in browser is a separate iframe and the bridge cannot see sign-ins there)"],
+      'browser.downloadFailed': ["浏览器下载未成功", "Browser download did not succeed"],
       'setup.openGithub': ["在 GitHub 打开项目主页（新标签）", "Open the project home page on GitHub (new tab)"],
       'setup.siteGapTitle': ["该站点两次发送之间的最小间隔（毫秒）", "Minimum gap between two sends to this site (ms)"],
       'setup.clearSiteGap': ["删除该站点的覆盖，回落到上面的全局间隔", "Remove this site's override and fall back to the global gap above"],
@@ -4378,13 +4397,13 @@ window.__ModuleLoader__.load({
           // 并排时一眼能看出不是一套（用户：「那些功能的图标有点不符合整体审美」）。
           h('div', { className: 'hwb-toolbar-actions' },
             h('button', {
-              className: 'hwb-act-btn', title: '刷新当前站点网页（重新加载镜像页面）',
+              className: 'hwb-act-btn', title: t('toolbar.refreshPage'),
               'aria-label': t('toolbar.refreshAria'), onClick: reloadFrame,
             }, h(IconRefreshOutline14, { size: 15 })),
             h('button', {
               className: 'hwb-act-btn' + (winIsOpen(siteId) ? ' on' : ''), disabled: winBusy,
-              title: winIsOpen(siteId) ? '收起独立窗口（回到无头运行）' : '在独立窗口中打开真实网页（已开的窗口会聚焦弹到最前，不会覆盖）',
-              'aria-label': winIsOpen(siteId) ? '收起独立窗口' : '打开独立窗口',
+              title: winIsOpen(siteId) ? t('toolbar.closeWindow') : t('toolbar.openWindow'),
+              'aria-label': winIsOpen(siteId) ? t('toolbar.closeWindowShort') : t('toolbar.openWindowShort'),
               'aria-pressed': winIsOpen(siteId), onClick: toggleWindow,
             }, h(IconRightUpOutline16, { size: 15 })),
             h('button', {
@@ -4397,17 +4416,17 @@ window.__ModuleLoader__.load({
               // 这与用户指出的「登录入口有两套」是同一类问题：界面承诺「可在这里登录」，
               // 实际登了不算数。现在改为打开**桥自己的**登录窗口 —— 那才是登录态真的会被
               // 保存下来的地方（真机实测：关闭驱动再重开，loggedIn 仍为 true）。
-              title: '在桥自带的浏览器窗口中打开此站点（这里的登录会被保存并用于自动化；' +
-                '官方内置浏览器是独立 iframe，在那里登录桥不会知道）',
+              title: t('toolbar.openInBridge') +
+                '',
               'aria-label': t('toolbar.openInBridgeAria'),
               onClick: toggleWindow,
             }, h(IconGlobe, { size: 15 })),
             onSplit && h('button', {
-              className: 'hwb-act-btn', title: '在新面板中打开（可同时看两个不同站点）',
+              className: 'hwb-act-btn', title: t('toolbar.split'),
               'aria-label': t('toolbar.splitAria'), onClick: onSplit,
             }, h(IconFullscreenOutline16, { size: 15 })),
             onFloat && h('button', {
-              className: 'hwb-act-btn', title: '打开为浮动面板（可拖拽、可同时开多个）',
+              className: 'hwb-act-btn', title: t('toolbar.float'),
               'aria-label': t('toolbar.floatAria'), onClick: onFloat,
             }, h(IconPanelLeftOutline16, { size: 15 })))),
         // ---- 面板内的横向站点条：0.16.34 删 → 0.16.35 恢复 → 0.16.36 **再删**
@@ -4444,8 +4463,8 @@ window.__ModuleLoader__.load({
           // 判据来自 `/status.browser`（服务端 `resolveBrowserExecutable()` 同源），
           // 面板不自己扫目录——两份实现必然漂移（本仓库记过多次）。
           browserState && browserState.ready === false && h('div', { className: 'hwb-guide', role: 'status' },
-            h('strong', null, '需要先准备浏览器'),
-            h('p', null, browserState.hint || '未找到可用的浏览器。插件自带 Chromium 需要下载一次。'),
+            h('strong', null, t('browser.needTitle')),
+            h('p', null, browserState.hint || t('browser.needBody')),
             h('button', {
               className: 'hwb-retry', disabled: browserBusy,
               onClick: async () => {
@@ -4454,12 +4473,12 @@ window.__ModuleLoader__.load({
                 try {
                   const r = await api('browser-install', {}, 11 * 60_000);
                   if (r && r.ok) { await refreshBrowser(); reloadFrame(); }
-                  else setConnectError('浏览器下载未成功' + (r?.code ? '（' + r.code + '）' : '')
+                  else setConnectError(t('browser.downloadFailed') + (r?.code ? '（' + r.code + '）' : '')
                     + (r?.output ? '：' + String(r.output).slice(-300) : ''));
                 } catch (e) { setConnectError(e.message); }
                 finally { setBrowserBusy(false); }
               },
-            }, browserBusy ? '下载中…（约 150 MB，请勿关闭）' : '下载浏览器'),
+            }, browserBusy ? t('browser.downloading') : t('browser.download')),
             h('button', {
               className: 'hwb-retry',
               // `GET browser-runtime` 只注册了 GET（见 web-control 的 action 表）。
@@ -4467,31 +4486,31 @@ window.__ModuleLoader__.load({
               // 不传第二个参数。重新检测后走同一条 refreshBrowser 读 `/status`，
               // 面板只认一个真相（`/status.browser`），不在这条按钮上另外读一份。
               onClick: () => api('browser-runtime').then(() => refreshBrowser()).catch(() => {}),
-            }, '重新检测')),
+            }, t('browser.recheck'))),
           // 两条错误只显示一条：镜像被站点拦截时，连接类错误没有信息量，不重复刷屏。
           connectError && !frameBlocked && h('div', { className: 'hwb-error', role: 'status' },
-            '浏览器视图未能连接：' + connectError + ' ',
-            h('button', { className: 'hwb-retry', onClick: reloadFrame }, '重试')),
+            t('conn.viewNotConnected') + connectError + ' ',
+            h('button', { className: 'hwb-retry', onClick: reloadFrame }, t('common.retry'))),
           // 本机直连不通：**不挂 iframe**（挂上去只会是一张 502/403 裸错误页，还常驻
           // 保活占资源）。给出站点名、失败原因与两条真正可行的出路。
           !shouldGuide(siteStatus) && unreachable(siteId) && h('div', { className: 'hwb-guide', role: 'status' },
-            h('strong', null, siteName(siteId) + ' 本机网络不可达'),
+            h('strong', null, siteName(siteId) + ' ' + t('conn.unreachableTitle')),
             h('p', null, '桥在中继里直连 ' + (unreachable(siteId).origin || '') + ' 失败（'
               + (unreachable(siteId).reason || ('HTTP ' + unreachable(siteId).status)) + '）。'
-              + '这是本机网络/代理或站点地区策略的问题，镜像与独立窗口都会受影响。'),
-            h('button', { className: 'hwb-retry', onClick: () => probeSite(siteId, true) }, '重新探活'),
-            h('button', { className: 'hwb-retry', onClick: () => api('window', { siteId, action: 'open' }).then(winState).catch(e => setConnectError(e.message)) }, '仍要尝试独立窗口')),
+              + t('conn.unreachableHint')),
+            h('button', { className: 'hwb-retry', onClick: () => probeSite(siteId, true) }, t('conn.reprobe')),
+            h('button', { className: 'hwb-retry', onClick: () => api('window', { siteId, action: 'open' }).then(winState).catch(e => setConnectError(e.message)) }, t('conn.tryWindow'))),
           frameBlocked && h('div', { className: 'hwb-error', role: 'status' },
-            siteName(siteId) + ' 拦截了内嵌镜像（HTTP ' + active.status + '），与登录态无关——请用「独立窗口」打开；若仍未登录，请先在上方完成登录。',
-            h('button', { className: 'hwb-retry', onClick: toggleWindow }, '改用独立窗口打开'),
-            h('button', { className: 'hwb-retry', onClick: reloadFrame }, '重试')),
+            siteName(siteId) + t('conn.blockedInline') + active.status + t('conn.blockedInlineTail'),
+            h('button', { className: 'hwb-retry', onClick: toggleWindow }, t('conn.useWindow')),
+            h('button', { className: 'hwb-retry', onClick: reloadFrame }, t('common.retry'))),
           // 所有已访问站点的 frame 常驻 DOM（隐藏保活），只显示当前站点的。
           Object.entries(frames).map(([sid, f]) => h('iframe', {
             key: sid,
             className: 'hwb-browser-frame',
             style: sid === siteId ? null : { display: 'none' },
             src: f.src,
-            title: siteName(sid) + ' 网页对话',
+            title: siteName(sid) + t('conn.webChat'),
             referrerPolicy: 'no-referrer',
             sandbox: 'allow-scripts allow-same-origin allow-forms allow-popups allow-modals allow-downloads',
             onLoad: (e) => {
@@ -4505,9 +4524,9 @@ window.__ModuleLoader__.load({
                 return { ...prev, [sid]: { ...cur, ready: true, status: cur.status } };
               });
             },
-            onError: () => setConnectError('网页代理加载失败，请确认中继服务已启动'),
+            onError: () => setConnectError(t('conn.proxyFailed')),
           })),
-          active && !active.ready && !connectError && h('div', { className: 'hwb-frame-status' }, '正在加载 ' + siteName(siteId) + ' 网页…')));
+          active && !active.ready && !connectError && h('div', { className: 'hwb-frame-status' }, t('conn.loadingFrame') + siteName(siteId) + t('conn.loadingFrameSuffix'))));
     }
 
     function apply(ctx) {

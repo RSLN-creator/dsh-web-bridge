@@ -26,6 +26,7 @@ import path from 'node:path';
 import { fileURLToPath } from 'node:url';
 
 const here = path.dirname(fileURLToPath(import.meta.url));
+import * as panelI18n from '../lib/panel-i18n.js';
 const control = readFileSync(path.resolve(here, '../lib/web-control.js'), 'utf8');
 const client = readFileSync(path.resolve(here, '../lib/client.cjs'), 'utf8');
 
@@ -58,7 +59,20 @@ test('★ 0.22.5 原生面板：未就绪时给下载按钮，走 POST browser-i
   assert.match(client, /api\('browser-runtime'\)/,
     '重新检测必须调 GET browser-runtime（不传 body）——传 {} 会变成 POST 并落到 405');
   // ⑤ 下载中必须给出「可能要几分钟、别关页面」的预期，且禁用重复点击。
-  assert.match(client, /browserBusy \? '下载中/, '下载中要显示进度预期（否则用户会以为卡死）');
+  //
+  // 0.22.5（F4）：文案已迁到 `t('browser.downloading')`，源码里不再有中文字面量。
+  // 判据改成「引用了该键，且词典里的 zh 值确实带体量与『别关』的预期」——
+  // 仍然验证用户看得到预期，只是经由词典。
+  assert.match(client, /browserBusy \? t\('browser\.downloading'\)/,
+    '下载中要引用 browser.downloading 词条（否则用户会以为卡死）');
+  {
+    const { PANEL_MSG } = panelI18n;
+    assert.ok(PANEL_MSG['browser.downloading'], 'browser.downloading 必须在词典里');
+    assert.match(PANEL_MSG['browser.downloading'].zh, /MB/,
+      '下载中的文案必须给出体量预期（这是「不是卡死」的判据）');
+    assert.match(PANEL_MSG['browser.downloading'].zh, /请勿关闭|别关/,
+      '下载中的文案必须提醒不要关闭页面');
+  }
   assert.match(client, /disabled: browserBusy/, '下载中必须禁用按钮（避免并发下载写坏同一目录）');
 });
 
