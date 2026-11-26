@@ -210,6 +210,16 @@ window.__ModuleLoader__.load({
       'wait.scope': ['口径：只统计发送前的主动等待，不含模型思考与生成耗时（与输入框底下的药丸同源）。', 'Scope: only the active wait before sending; model thinking and generation are excluded (same source as the pill under the composer).'],
       'wait.firstCall': ['首次网页调用完成后显示实测数据', 'Measured data appears after the first web call'],
       'wait.noneShort': ['暂无记录', 'No records'],
+      'account.loginHint': ["登录会打开浏览器窗口，请在窗口内完成一次性登录，成功后自动切回无头运行。", "Signing in opens a browser window; complete the one-time sign-in there and it switches back to headless automatically."],
+      'setup.restoredGap': [" 已恢复为跟随全局间隔。", " restored to follow the global send gap."],
+      'setup.restoredTransport': [" 已恢复为跟随全局投递形态。", " restored to follow the global delivery mode."],
+      'setup.deepThink': ["深度思考", "Deep thinking"],
+      'update.checkFailed': ["检查失败", "Check failed"],
+      'account.importTitle': ["把本机已安装浏览器里该站点的登录态导入桥 profile（读取其 cookies；无需在桥里再登录一次）", "Import this site's sign-in from your local browser into the bridge profile (reads its cookies; no second sign-in needed)"],
+      'account.openWindowTitle': ["在独立窗口中打开该站点真实网页（可登录、可聊天，与桥共用登录态）", "Open this site's real page in a separate window (sign in, chat; shares the bridge's sign-in)"],
+      'account.deleteConfirmTitle': ["确认删除该账户在本机的登录态、网页会话记录与身份缓存（不可撤销）", "Confirm deleting this account's local sign-in, web conversation records and identity cache (cannot be undone)"],
+      'account.deleteTitle': ["删除该账户在本机的登录态、网页会话记录与身份缓存（不可撤销）", "Delete this account's local sign-in, web conversation records and identity cache (cannot be undone)"],
+      'account.current': ["（当前账户）", " (current account)"],
       'detect.notYet': ["检测完成：待检查（该站点尚未打开过——点「独立窗口」打开一次后再检测）", "Detection done: nothing to check yet (open the site once via the separate window, then detect again)"],
       'import.failed': ["导入失败：", "Import failed: "],
       'import.ok': ["已导入本机登录态", "Local sign-in imported"],
@@ -1930,7 +1940,7 @@ window.__ModuleLoader__.load({
                 type: 'button',
                 className: 'hwb-avatar ' + ringOf(s) + (picked === s.accountKey ? ' picked' : ''),
                 // 颜色不是唯一载体：这里同时给出可读文本与 tooltip。
-                'aria-label': s.displayName + '：' + ringText(s) + (picked === s.accountKey ? '（当前账户）' : ''),
+                'aria-label': s.displayName + '：' + ringText(s) + (picked === s.accountKey ? t('account.current') : ''),
                 'aria-pressed': picked === s.accountKey ? 'true' : 'false',
                 title: s.displayName + '：' + ringText(s) + (s.lastSessionLost ? '（最近一次：' + (s.lastSessionLost.reason || '未知原因') + '）' : ''),
                 onClick: () => pickAccount(s),
@@ -1978,12 +1988,12 @@ window.__ModuleLoader__.load({
               h('button', { disabled: busySite !== null, onClick: () => checkLogin(s.accountKey) }, '检测'),
               h('button', {
                 disabled: busySite !== null,
-                title: '把本机已安装浏览器里该站点的登录态导入桥 profile（读取其 cookies；无需在桥里再登录一次）',
+                title: t('account.importTitle'),
                 onClick: () => importCookies(s.accountKey),
               }, '导入本机登录态'),
               h('button', {
                 disabled: busySite !== null,
-                title: '在独立窗口中打开该站点真实网页（可登录、可聊天，与桥共用登录态）',
+                title: t('account.openWindowTitle'),
                 onClick: () => toggleWindow(s.accountKey),
               }, '独立窗口'),
               // 「删除」（0.19.59，用户 2026-10-03 指令）：删掉这个账户在本机的
@@ -1994,7 +2004,7 @@ window.__ModuleLoader__.load({
                 ? [
                   h('button', {
                     key: 'confirm-del', className: 'danger', disabled: busySite !== null,
-                    title: '确认删除该账户在本机的登录态、网页会话记录与身份缓存（不可撤销）',
+                    title: t('account.deleteConfirmTitle'),
                     onClick: () => removeAccount(s),
                   }, '确认删除'),
                   h('button', {
@@ -2004,7 +2014,7 @@ window.__ModuleLoader__.load({
                 ]
                 : h('button', {
                   className: 'danger', disabled: busySite !== null,
-                  title: '删除该账户在本机的登录态、网页会话记录与身份缓存（不可撤销）',
+                  title: t('account.deleteTitle'),
                   onClick: () => setConfirming(s.accountKey),
                 }, '删除'))),
           results[s.accountKey] && h('p', {
@@ -2012,7 +2022,7 @@ window.__ModuleLoader__.load({
             role: 'status',
           }, (results[s.accountKey].ok ? '✓ ' : '✗ ') + s.displayName + '：' + results[s.accountKey].text))),
         subHint ? null : h('p', { className: 'hwb-hint indent' },
-          '登录会打开浏览器窗口，请在窗口内完成一次性登录，成功后自动切回无头运行。'));
+          t('account.loginHint')));
     }
 
     // 0.15.10：设置页的「累计等待发送」区块（WaitStats）已删除。
@@ -2350,7 +2360,7 @@ window.__ModuleLoader__.load({
           applyRevision(r);
           const back = r.sendGapMsBySlot && typeof r.sendGapMsBySlot === 'object' ? r.sendGapMsBySlot : {};
           setSlotGaps(back); setSlotGapSaved(back);
-          setSlotGapNotice(siteName(siteId) + ' 已恢复为跟随全局间隔。');
+          setSlotGapNotice(siteName(siteId) + t('setup.restoredGap'));
         } catch (e) { setError(e.message); }
         finally { setPending(false); }
       }
@@ -2455,7 +2465,7 @@ window.__ModuleLoader__.load({
             }).catch(() => {});
           setSiteTransportNotice(mode
             ? '已保存 ' + siteName(siteId) + ' 的投递形态。下一轮起生效。'
-            : siteName(siteId) + ' 已恢复为跟随全局投递形态。');
+            : siteName(siteId) + t('setup.restoredTransport'));
         } catch (e) { setError(e.message); }
         finally { setPending(false); }
       }
@@ -2546,7 +2556,7 @@ window.__ModuleLoader__.load({
         try {
           const r = await api('update-status');
           if (r && r.ok) setUpdateInfo(r);
-          else setUpdateInfo({ status: 'unknown', current: status?.build?.version || '?', reason: '检查失败' });
+          else setUpdateInfo({ status: 'unknown', current: status?.build?.version || '?', reason: t('update.checkFailed') });
         } catch (e) {
           setUpdateInfo({ status: 'unknown', current: status?.build?.version || '?', reason: e.message });
         } finally { setUpdateCheckedLoading(false); }
@@ -2890,7 +2900,7 @@ window.__ModuleLoader__.load({
           // 深度思考：三态开关**只对 deepseek** 有意义（其余站点的 pill 契约未真机
           // 校准，不硬造开关）。判据从「默认模型落在哪个站点」改成「当前看的是哪个
           // 站点 tab」——模型管理搬到站点页之后，后者才是用户此刻在配的对象。
-          settingsTab === 'deepseek' && h('div', { className: 'hwb-row' }, h('span', { className: 'hwb-row-label' }, '深度思考'),
+          settingsTab === 'deepseek' && h('div', { className: 'hwb-row' }, h('span', { className: 'hwb-row-label' }, t('setup.deepThink')),
             h('div', { className: 'hwb-row-main' },
               h('select', { className: 'hwb-model-select', value: thinkMode, disabled: pending, onChange: e => setThinkMode(e.target.value) },
                 h('option', { value: 'auto', title: '按所选模型的默认思考行为' }, '自动'),
@@ -2901,7 +2911,7 @@ window.__ModuleLoader__.load({
           // 联网搜索（0.19.94）：三态开关**只有 deepseek 站点显示**——搜索控件的真机校准
           // 只在 deepseek 做过（aria-pressed 文本 = 智能搜索/联网搜索）。其余站点不暴露
           // 未取证的开关，避免「设置了、网页那边根本没有这个控件」的假承诺。
-          settingsTab === 'deepseek' && h('div', { className: 'hwb-row' }, h('span', { className: 'hwb-row-label' }, '联网搜索'),
+          settingsTab === 'deepseek' && h('div', { className: 'hwb-row' }, h('span', { className: 'hwb-row-label' }, t('search.label')),
             h('div', { className: 'hwb-row-main' },
               h('select', { className: 'hwb-model-select', value: searchMode, disabled: pending, onChange: e => setSearchMode(e.target.value) },
                 h('option', { value: 'auto', title: '不碰网页的搜索开关（零位移，默认）' }, '自动'),
