@@ -97,7 +97,7 @@ export function siteModeOf(settings, siteId) {
   return typeof val === 'string' ? val.trim() : '';
 }
 // 并发组的「专属 git worktree」导入（0.19.68）**已删除**（0.19.68（10-08 轮））：
-// 用户明令「文件夹内一个会话一行！！不是每个会话一个文件夹！」⇒ 并发列不再自建目录，
+// 结论：一个工作区内**一个会话一行**，不是每个会话一个文件夹 ⇒ 并发列不再自建目录，
 // 就在当前工作区里普通新建会话（官方「新会话」同路径）。`lib/concurrent-workspace.js`
 // 与两条路由（POST concurrent-workspace / GET concurrent-worktrees）一并删除，不留死代码。
 //
@@ -1072,7 +1072,7 @@ export function createWebControl(deps = {}) {
         settingsRevision: settingsRevisionNow(),
         promptTransport: config.promptTransport === 'inline' ? 'inline' : 'attach',
         sendGapBasis: config.sendGapBasis === 'end-to-start' ? 'end-to-start' : 'send-to-send',
-        // 本地工具调用总闸（0.22.2，用户指令「常时默认桥接网页就是只单独保留网页会话」）：
+        // 本地工具调用总闸（0.22.2）：常态下默认只保留纯网页会话（零注入、零重放）。
         // 只认逐字 true，缺键/非布尔一律回 false——「从未配置」与「显式关」在行为上
         // 就是同一件事（关），不区分，前端也不必。
         toolsEnabled: config.toolsEnabled === true,

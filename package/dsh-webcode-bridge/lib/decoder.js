@@ -230,7 +230,7 @@
     /**
      * 按**下标**把「新的 fragments 数组」相对「旧的」增量外发。
      *
-     * 真机缺陷（用户报告「网页明明有输出，harness 端收不到」，本函数是主修）：
+     * 真机缺陷（网页明明有输出、harness 端收不到；本函数是主修）：
      * DeepSeek 会把**整份 response 对象**反复重发（`{o:'SET', v:{response:{…}}}`
      * 与 `{o:'SET', p:'response/fragments'}` 两种写法都出现过），每次 fragments
      * 都比上一次长。旧实现只在「第一次见到 response」时（isFirst）外发增量，

@@ -754,7 +754,7 @@ export function promptTransportPlan(o = {}) {
  * 若自愈再次记下 DeepSeek 的 `ATTACH_ZERO_REPLY`，`attachBlocked` 会在
  * `/__webcode/status` 上如实报出——那时再按读数据决定要不要恢复静态禁令。
  *
- * 反向要求同样成立：GLM 的输入框装不下长文（用户原话「他在附件可以，输入框过长」），
+ * 反向要求同样成立：GLM 的输入框装不下长文（症状「附件可以，输入框过长」），
  * 所以它必须留在附件路径上——本表只排除，不改变其它站点的既有行为。
  */
 export const ATTACH_FORBIDDEN_SITES = Object.freeze(new Set());
@@ -764,7 +764,7 @@ export const ATTACH_FORBIDDEN_SITES = Object.freeze(new Set());
  *
  * ## 为什么需要它（真机取证，2026-09-24）
  *
- * 用户报障原话：「明明在附件投递模式下，看的还是完整上下文」（同句现场读数见
+ * 真机症状（2026-09-24）：面板显示「附件投递」生效，网页上却是整段上下文（同句现场读数见
  * runTurn 里 0.19.9 那段注释：`userMsgChars=81139`）。查下来不是判据错，是**阈值错**：
  * 全站默认 `attachInlineLimitChars = 60_000`（lib/index.js DEFAULTS），而真机
  * navTrace 里 webcode 路由的**典型首轮**是 `messageChars: 48937` 与 `53797`
@@ -804,7 +804,7 @@ export const ATTACH_FORBIDDEN_SITES = Object.freeze(new Set());
  * 与 `providers.js` 的 GLM 声明都已经把结论写死了——
  *
  *   > 真正的站点差异（**GLM 输入框装不下长文**）仍然由各站点的**阈值**表达
- *   > 真机读数：GLM 的输入框装不下长文（用户原话「他在附件可以，输入框过长」），
+ *   > 真机读数：GLM 的输入框装不下长文（症状「附件可以，输入框过长」），
  *   > 所以它必须留在附件路径上
  *
  * 但阈值表里**只加了 deepseek 与 kimi，glm 一直缺席**——于是那句「必须留在附件
@@ -1193,11 +1193,12 @@ export function createBrowserDriver(options = {}) {
   // 「网页掉流但内容保住了」和「真的失败了」。
   let recoveredTurns = 0;
   let lastRecovered = null;  // { at, reason, status, chars }
-  // 0.14.0（用户报「网页端回复了但 harness 这边卡住」）：
+  // 0.14.0（真机症状：网页端已回复、harness 侧仍卡在「思考中」）：
   // WIP 稳态收束的窗口——网页流以 status:'WIP' 结束且**永不发 FINISHED** 时，
   // 旧实现只有 240s 定时器能救，界面表现就是「无限思考中」。这里用「流停
   // **且** 页面 DOM 助手消息长度停止增长」双条件在秒级收束（判定收在
   // metrics.shouldSettleWip，有反向单测钉住安全线）。
+  // 用户当时的原话见 doc/user-voice-log.md（不在此重复，避免两份副本漂移）。
   const WIP_IDLE_MS = Math.max(300, Number(cfg.wipIdleMs) || 2500);
   // 0.19.12：捕获链中断兜底的静默阈值。真机事故（2026-09-24，session-12d9c3c6）：
   // 首事件已到后捕获管道中断，页面把回复完整写完（DOM 1072 字），桥侧 120s 零事件
@@ -1279,9 +1280,10 @@ export function createBrowserDriver(options = {}) {
   // 根因）。这里记次数与最近一次现场，让「会话槽反复丢失」变成一个可核对的数字。
   let sessionLostCount = 0;
   let lastSessionLost = null;  // { at, reason, siteId, hasStoredSession, chars }
-  // 0.15.2（用户报「长时间后只有思维链卡住，harness 端没有任何报错，没有下一步」）：
-  // 「只出思维链、正文一个字符都没来」被硬上限收束的次数与现场。与 recoveredTurns
-  // 分列而不是合并——那是「内容保住了」，这是「内容根本没来」，修法完全不同。
+  // 0.15.2（真机症状：长时间运行后只出思维链、正文一个字符都没来，且**没有任何
+  // 报错、没有下一步**）：「只出思维链、正文一个字符都没来」被硬上限收束的次数与
+  // 现场。与 recoveredTurns 分列而不是合并——那是「内容保住了」，这是「内容根本没来」，
+  // 修法完全不同。用户原话见 doc/user-voice-log.md。
   let thinkingOnlyTurns = 0;
   let lastStalledSettle = null;  // { at, reason, thinkingChars, answerChars, waitedMs }
   let wipWatch = null;       // { timer } 当前轮次的稳态巡检器
@@ -4291,7 +4293,7 @@ export function createBrowserDriver(options = {}) {
       // 0.19.9：这里原先的条件是 `if (!attachEvidence)`，而 `attachEvidence` 在
       // **带图轮**已经被上面的 `uploadImages` 置位 —— 于是「既有图、正文又超长」的
       // 轮次**整块跳过**了正文投递判定：81,004 字符正文与图片一起被灌进输入框。
-      // 真机复现（2026-09-24，用户原话「明明在附件投递模式下，看的还是完整上下文」）：
+      // 真机复现（2026-09-24：面板称「附件投递生效」、网页上却是全文）：
       // 页面上的用户消息 `userMsgChars=81139`、`mentionsFullHistory=true`，
       // 而 `attachTransport` 停在上一轮的读数（读数是**上一轮**的，于是面板还显示
       // 「当前生效：附件投递」，用户看到的是全文 —— 这正是最坏的那种不一致）。
@@ -5747,7 +5749,7 @@ export function createBrowserDriver(options = {}) {
    *
    * 旧实现是 `ctx.close() + 立即重启无头`：一次「关→开」循环要整浏览器重启两遍、
    * 整页重载两遍，且 openWindow 一律 goto 站点根——正在看的会话直接丢现场。这正是
-   * 用户报的「每次打开网站窗口都要停顿加载很久 / 切换后要重新加载」的驱动侧根因。
+   * 真机症状「每次打开网站窗口都要停顿加载很久 / 切换后要重新加载」的驱动侧根因。
    *
    * 最小化让页面、登录态、会话现场全部原地保留；自动化轮次照常驱动同一页面
    *（最小化只影响渲染节流，SSE/DOM 流不受影响），重新打开 = 恢复窗口 + 前置，

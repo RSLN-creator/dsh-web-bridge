@@ -82,7 +82,7 @@ body {
 .header { margin-bottom: 24px; text-align: left; }
 .header h1 { font-size: 24px; font-weight: 600; margin: 0 0 6px; letter-spacing: -0.4px; }
 .header p { font-size: 14px; color: #86868b; margin: 0; }
-/* 0.19.7：项目主页链接（用户要求「设置界面加上 github 连接在顶部合适位置」）。
+/* 0.19.7：项目主页链接（放在顶部合适位置，不挤掉状态区）。
    与原生面板的标题行同形：贴在标题这一行的右端，不另起一行挤掉状态区。 */
 .header-row { display: flex; align-items: baseline; justify-content: space-between; gap: 12px; flex-wrap: wrap; }
 .header-links { display: flex; align-items: baseline; gap: 8px; flex: none; }
@@ -913,7 +913,7 @@ pre.preset {
 
   // ---- 浏览器（内置，零外部依赖）------------------------------------------------
   //
-  // 兑现用户要求「尽量对应本插件外的少干扰少依赖，确保人人下载安装可用本插件所有功能」。
+  // 兑现「少依赖、装完即可用」：浏览器能力不落在插件外。
   // 这里只做两件事：**显示实际用的是哪个浏览器**、缺了就**给一个下载按钮**。
   // 判定与安装都在服务端（lib/browser-runtime.js 是唯一真相），前端不重算。
   async function loadBrowserRuntime() {

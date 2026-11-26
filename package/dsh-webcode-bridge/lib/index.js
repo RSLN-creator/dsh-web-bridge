@@ -235,7 +235,7 @@ const DEFAULTS = {
   // **0 = 关闭**的语义保留：想完全回到旧行为就显式写 0。判据见 promptTransportPlan。
   //
   // 0.19.11：**这个 60,000 只是「全站默认」，站点可以更严**（只收紧、不开启）。
-  // 真机病因（用户原话「明明在附件投递模式下，看的还是完整上下文」）：deepseek 的
+  // 真机病因（面板称附件投递生效、网页上却是全文）：deepseek 的
   // 典型首轮实测 48,937 / 53,797 字符，**都在这条默认线以下** ⇒ under-limit ⇒
   // 全文逐字灌进输入框 —— 越典型的会话越走 inline。现在 deepseek 走
   // browser-driver 的 SITE_ATTACH_INLINE_LIMIT（8,000），已真机复验：50,219 字符
@@ -905,7 +905,7 @@ export function apply(ctx, config = {}) {
   // 单独网站设置能够单独设置」。回落链与 sendGapMsBySlot 逐字同构：
   // 站点档（本站点显式值）→ 全局档（promptTransport）→ 插件 config → 'attach'。
   // 默认空对象 = 行为与 0.19.31 逐字相同（每个站点都跟随全局）。
-  // maxConcurrentLanes（0.19.52，用户指令「真并发 = 多 profile，我需要实现」）：
+  // maxConcurrentLanes（0.19.52：让「真并发 = 多 profile」成为可配置项）：
   // 不同账号车道之间的**真并发上限**。车道本身（同账号串行、跨账号并发）0.19.4 起就在
   // relay.js 里；本键把它从常量提升为设置项——多账号用户把每站开好槽后，调大这里即可
   // 真并发（每条车道是独立的浏览器实例，见 drivers Map）。默认 2 是 0.19.4 的保守起点
@@ -1286,7 +1286,7 @@ export function apply(ctx, config = {}) {
       // 一栏「推理等级」，选中值随 `GenerateOptions.reasoningEffort` 回来（宿主契约见
       // dsh-llm 的 resolveCallWithInfo：未知值会被它挡成 UNSUPPORTED_REASONING_EFFORT）。
       //
-      // **0.19.52 起逐站声明 defaultEffort**（用户指令：「去除没有的 auto 挡位」）：
+      // **0.19.52 起逐站声明 defaultEffort**（去掉站点没有的 auto 挡位）：
       // 不声明时宿主选择器恒显示「Default」行——网页上根本没有这一档，它就是用户
       // 说的那枚「没有的 auto」。声明后 Default 行消失、选模型即携带站点自己的
       // 默认档（THINK_EFFORT 逐条附取证）。0.19.48 曾以「不替用户定档」为由全部
@@ -1884,7 +1884,7 @@ export function apply(ctx, config = {}) {
         // 与「补发了但没救回来」分开处置——前者没有第二条通道，再教学提示必须
         // 照旧当正文交回（否则 autoContinueRounds=0 的用户彻底拿不到归因）；
         // 后者提示已经逐字进了网页会话，界面上只留 AUTO_CONTINUED
-        //（用户指令：「TOOL_CALL_UNPARSED: 直接隐藏」）。
+        //（该提示不再展示给用户）。
         if (rounds < 1 || !turn.meta?.sessionKey) return { disabled: true, calls: [], text: '' };
         // 「整会话累计」（0.19.3）——只在**真的补发了一轮**时 +1。上面那道闸之后的
         // 位置是刻意的：没补发的轮（续跑被关 / 无会话键）不计，否则升级点会被
@@ -2719,7 +2719,7 @@ export function apply(ctx, config = {}) {
       // 权威全文里（增量通道只送了调用之前的散文，甚至什么都没送），于是
       // `textIndex` 还是初值 -1、`textOpen` 为 false；旧写法直接用 -1 发
       // `text-delta` 与 `block-end`，把这一段正文挂在一个**从未 block-start 的下标**上。
-      // 界面上就是用户报的「有些 markdown 渲染有些不渲染」——文本在权威全文里，
+      // 界面上就是「有些 markdown 渲染有些不渲染」——文本在权威全文里，
       // 却被写进了一个不存在的块。
       // 护栏：`test/markdown-block-integrity.test.mjs` ③（块内容必须等于权威散文）。
       if (tail) {
@@ -3727,7 +3727,7 @@ function imageMarkdown(images) {
               //
               // 0.16.6：**不再抛错**。0.16.4 在这里抛 WEB_SESSION_REBUILD_THROTTLED，
               // 于是这一轮在 DSH 界面上是一条红色「本轮运行失败」，会话被迫中断——
-              // 用户原话：「改为只提示已经切换会话而不是打扰直接中断会话」。
+              // 因此改为「只提示已切换会话」，而不是中断本轮。
               // 刹车本身是对的（不许再重放四十万字符），错的只是它的**表现形式**：
               // 它把「这一轮没有内容可交」说成了「这一轮失败」。处置与 TOOL_UNKNOWN /
               // thinkingOnlyNotice / unparsedCallNotice 同型——把带现场与下一步的提示
@@ -4385,7 +4385,7 @@ function imageMarkdown(images) {
     // 一次读取设置（宿主 settings 服务或文件），本轮三处消费同一份快照——
     // 旧实现每轮读三次，且三处可能读到不同版本。
     const settings = configManager.get();
-    // 工具总闸（0.22.2，用户指令「常时默认桥接网页就是只单独保留网页会话」）：
+    // 工具总闸（0.22.2）：常态下默认只保留纯网页会话（零注入、零重放）。
     // 默认关 = 纯网页会话（serializePlainTurn/Delta，零注入）；开 = 既有 agent 协议。
     // 本轮唯一读取点：prompt 侧与 meta（stream 回复侧消费 meta.toolsEnabled）都用
     // 这一个布尔——两条路永远同一份快照，结构上不可能分叉。

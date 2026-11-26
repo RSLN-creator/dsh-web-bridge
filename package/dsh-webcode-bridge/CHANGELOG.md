@@ -71,9 +71,20 @@ Ui 统一风格艺术，简洁，dsh 风格」
 
 `webcode-preset.test.mjs` **12/12**；全量 **130 个测试文件全部通过**。
 
+### 整理：注释里不再抄整句用户原话
+
+`lib/` 下 43 个模块里 **40 处**「用户原话：『…』」形态的整句引用全部改写。
+
+- 判据：`doc/user-voice-log.md` 是按时间去重的**全量原话库**，注释再抄一份是重复存储
+  ——原话会被后续编辑改写走样，而注释该回答「为什么这么写」。
+- 写法：保留「为什么这么修」的信息，把「用户当时说了什么」换成**症状/要求本身**，
+  需要原话时指向 `doc/user-voice-log.md`。
+- 新增闸门 `test/user-quote-comments.test.mjs`（反向验证已做）。
+
 ### 护栏
 
 - `client-render.test.mjs` +1（连接态优先于登录态，含反向判据），**60/60**
+- `webcode-preset.test.mjs` **12/12**（此前 10/12）
 - `reconnect-note.test.mjs` 新增 4 项（内容 / 协议安全 / 空读数 / 只在重建路径）
 - `rebuild-fresh-landing.test.mjs` 新增 3 项（含参数顺序校验）
 - `browser-ready.test.mjs` 新增 3 项

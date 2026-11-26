@@ -188,7 +188,7 @@ window.__ModuleLoader__.load({
     //
     // ## 槽维度（0.19.46）：非默认槽必须用**带槽的主机名**
     //
-    // 用户原话：「现在右侧选择了账户2打开界面仍是用户1：rsyhn的登录账户，deepseek」。
+    // 真机症状（0.14.7）：右侧切到账户2 后，界面显示的仍是账户1 的登录身份。
     //
     // 根因在服务端（镜像原先只按 siteId 挂载、cookie 来源写死默认槽，见
     // lib/index.js 的 mirrorFor 注释），而**客户端这里也参与**：旧实现只按
@@ -403,7 +403,7 @@ window.__ModuleLoader__.load({
     /**
      * 「发送前等待」这条的注解文字（0.14.0）。
      *
-     * 用户报「等待时间好像不是按我设置的来」，其中一半是**看不出发生了什么**：
+     * 真机症状（2026-09-13）：「设了等待时间但看起来没按设置来」，其中一半是**看不出发生了什么**：
      * 设置是 send-to-send 语义（两次*发送*之间的最小间隔），上一轮跑得久时本轮
      * 无需再等，旧界面在这种情况下干脆不显示这一条。这里把三个数字摊开：
      * 实际等待、目标值、距上次发送的实际间隔——「没等待」也有了明确原因。
@@ -1100,7 +1100,7 @@ window.__ModuleLoader__.load({
      *     给（同一次 /prompt-variants），前端不拼路径；
      *   · 编辑**该站点自己的**那一段指令（extraPromptBySite[siteId]）；
      *   · 只读模板默认折叠，展开用于核对「此刻真的在教什么」。展开后是**两个框**
-     *（0.19.31 用户要求）：「该站点此刻实际使用的只读模板」与「增量轮再教学」，
+     *（0.19.31 的要求）：「该站点此刻实际使用的只读模板」与「增量轮再教学」，
      *     两框同形（都用 `<pre>`，样式来自 `.hwb-import pre`）、间距由
      *     `.hwb-site-prompt-frames` 的 `gap` 给。
      */
@@ -1694,7 +1694,7 @@ window.__ModuleLoader__.load({
                   })
                   : null),
               // 昵称：**抓到的真实昵称优先**，抓不到才回落槽名（displayName）。
-              // 用户原话：「尝试拉取账户名称和图像，替代现在的默认头像和非圆框」。
+              // 要求（0.19.4）：优先取真实昵称与头像，替代默认头像与方框。
               // 回落时仍是 displayName，绝不把槽名伪装成真实昵称。
               h('span', { className: 'hwb-site-name' }, s.accountName || s.displayName)),
             // 0.19.37：原来这里的「已登录 / 未登录 / 待检查」占位框已删除。
@@ -1829,7 +1829,7 @@ window.__ModuleLoader__.load({
       const [searchMode, setSearchMode] = React.useState('auto');
       const [searchModeSaved, setSearchModeSaved] = React.useState('auto');
       const [searchNotice, setSearchNotice] = React.useState('');
-      // 本地工具调用总闸（0.22.2，用户指令「常时默认桥接网页就是只单独保留网页会话」）：
+      // 本地工具调用总闸（0.22.2）：常态下默认只保留纯网页会话（零注入、零重放）。
       // 默认关 = 纯网页会话。draft/saved/notice 与其它设置同一套三件套；开启路径
       // 先过 ToolsEnableDialog 确认弹窗，关闭路径直接写（降风险方向不加闸）。
       const [toolsEnabled, setToolsEnabled] = React.useState(false);
@@ -3085,7 +3085,7 @@ window.__ModuleLoader__.load({
       qwen: { tier: 'official', why: 'simple-icons/qwen.svg（CC0-1.0，取件 2026-09-20）' },
       kimi: { tier: 'official', why: 'simple-icons/moonshotai.svg（CC0-1.0，取件 2026-09-20）' },
       // 0.19.35：豆包从「字节跳动的 bytedance 标记」换成**豆包自己的品牌矢量**。
-      // 用户原话：「右侧面板智谱清言、豆包的矢量图错误了……请你下载替换为正确矢量图」。
+      // 真机症状（0.19.35）：豆包的标记画成了字节跳动的标，与站点身份不符。
       // 上一版用 bytedance 是当时的诚实权衡（simple-icons 确实没有 doubao 条目），
       // 但它画出来的是**字节跳动**的标，不是豆包——用户一眼就看出不对。
       // 现在改取 lobehub 的 doubao.svg，与 GLM / Z.ai 同一档 'vector'（社区图集，
@@ -3136,7 +3136,7 @@ window.__ModuleLoader__.load({
       if (sid === 'deepseek') {
         // 0.16.38 修正：旧写法只 translate、**没有 scale**，而鲸鱼路径的坐标是
         // 23.16×17.04 的原始视箱——直接放进 size+8 的方框里会按 1:1 画，右边因此
-        // 越出图标框（用户报的「deepseek 图标超出框的范围」）。
+        // 越出图标框（真机症状：「deepseek 图标超出框的范围」）。
         //
         // 现在与下面 simple-icons 那条分支用**同一套几何**：等比缩放到 size，再在
         // 方框里双向居中。高宽比在这里由 viewBox 决定，不需要再手算 hh。
@@ -3261,9 +3261,8 @@ window.__ModuleLoader__.load({
      *
      * ## 0.16.37：从「抄 panelRow 的数值」改成「抄官方的**胶囊**」
      *
-     * 用户原话：「让你完全参考『新建终端』做，你现在只是在半路」「将 deepseek 等网站做出
-     * 和他一样的胶囊和排版」「每行右边能够选择登录账号（有多个账号的）做的类似『新建终端』
-     * 右边点击拉取时候的展开」。
+     * 要求（0.16.37）：站点行完全对齐官方「新建终端」那一条——胶囊外壳 + 同样的排版，
+     * 每行右侧带账户下拉（多个账号时展开，与「新建终端」右侧的拉取交互同形）。
      *
      * 「新建终端」在官方右栏就是 `@deepseek-ai/dsh-client-ui-sidebar-terminal` 的
      * `TerminalGuide`：**一张胶囊卡片**，左端主区（图标 + 标题 + 说明）是一颗
@@ -3377,7 +3376,7 @@ window.__ModuleLoader__.load({
 
       // 正在开窗的**账号集合**（0.19.4 起按 accountKey，不再是站点）。
       //
-      // 为什么粒度必须是账号：用户指令「能够同时开多个账号的窗口/标签」。按站点判的话，
+      // 为什么粒度必须是账号：要能同时开多个账号的窗口/标签。按站点判的话，
       // 「给 GLM 再加一个账号」会被判成「GLM 正在开窗」而静默丢弃——用户点「新账号」
       // 没有任何反应。粒度改成 accountKey 之后，同站不同账号可以各开各的窗口，
       // 而同**一个**账号的重复点击仍被拦下（那才是会覆盖同一份 profile 的操作）。
@@ -3398,7 +3397,7 @@ window.__ModuleLoader__.load({
        * `openTab('browser')`（回落 `window.open`）。那两处**都不是桥的浏览器**——
        * 前者是官方 `ui-sidebar-browser` 的 iframe（另一个进程、另一份 cookie 罐），
        * 后者是用户的日常浏览器。**在那里登录，桥永远不知道**，而界面承诺了「可登录」。
-       * 这正是用户报的「设置界面和右侧的登录必须落实一处」。
+       * 这正是那条症状「设置界面和右侧的登录必须落实一处」。
        *
        * 落点因此统一为 `POST window {action:'open'}`——与站点工具条 🌐、账户卡片
        * 「登录窗口」**同一个控制面动作**，因而共享同一条 profile。入口可以有多个，
@@ -3542,7 +3541,7 @@ window.__ModuleLoader__.load({
             // 于是同一份目录里 glm 显示 `RSYHN`、kimi 显示 `TYZ0712`、而 deepseek / z.ai
             // 因为昵称读不到（见 doc/long-term-issues.md #43）显示站点名——**同一列里
             // 两种语义混排**：用户看到的标题有时是人名、有时是网站名。
-            // 用户原话：「右侧 tab 菜单显示的是用户名而不是网站名」。
+            // 真机症状（0.19.61）：标签标题在人名与网站名之间摇摆。
             //
             // 现在标题恒为网站名，真实昵称**只在下拉的各账户行里**（`acctName`）——
             // 昵称没有丢，只是回到了它能被正确解读的位置：一个站点一行标题，
@@ -3627,7 +3626,7 @@ window.__ModuleLoader__.load({
                 // `description !== undefined && …` 才画第二行。单账号站点给一句
                 // 「1 个账号」是噪音，不如让它长得像左栏那些朴素行。
                 multi && h('span', { className: 'hwb-site-desc' }, accounts.length + ' 个账号')));
-            // 每一行都给**同一种右侧下拉**（用户指令：「改为类似新建终端框右侧选择」）。
+            // 每一行都给**同一种右侧下拉**（对齐「新建终端」框右侧的选择形态）。
             //
             // 为什么单账号站点也要给：没有它，「给这个站点加第二个账号」就没有入口——
             // 而用户明确要求「一个网址可以多个账号」。下拉底部固定一行「新账号」承担
@@ -3712,7 +3711,7 @@ window.__ModuleLoader__.load({
     let pendingPaneSite = null;
 
     /**
-     * 站点探活的**会话级**缓存（0.19.52，用户报障「每次打开右侧都要停顿加载」的
+     * 站点探活的**会话级**缓存（0.19.52，症状「每次打开右侧都要停顿加载」的
      * 客户端一半）。
      *
      * 旧实现把缓存挂在组件实例的 `useRef` 上，而注释写的是「会话内缓存」——
@@ -3813,7 +3812,7 @@ window.__ModuleLoader__.load({
         const statusTimer = setInterval(refreshSites, 5000);
         // ── 「有独立窗口就自动切过去」的守卫（0.19.0 修，用户报的 ①）──────────────
         //
-        // 用户原话：「质谱清言等网站的登录没问题，但是回点击直接打开 deepseek?」
+        // 真机症状（0.19.0）：在某站点上点回，却跳到了 DeepSeek。
         //
         // 现场：这条自动采纳**无条件覆盖**当前站点。只要**任何一个别的站点**开着独立
         // 窗口（DeepSeek 的窗口是常驻的，`GET window` 实测 `windows.deepseek.open=true`），
@@ -4258,7 +4257,7 @@ window.__ModuleLoader__.load({
         ".hwb-lead{font-size:var(--dsh-content-font-size-secondary,13px);line-height:calc(22px + var(--dsh-content-font-delta-secondary,0px));color:var(--dsw-alias-label-tertiary,#8a8f98);margin:0;max-width:100%;overflow-wrap:anywhere}",
         ".hwb-build{font-size:11px;line-height:16px;color:var(--dsw-alias-label-caption,#9aa0a6);margin:-6px 0 0;font-variant-numeric:tabular-nums}",
         // ---- 0.14.9 去臃肿：按调研出来的 token 表收紧 --------------------
-        // 用户原话：「做到简洁高效美观，而不是现在的臃肿」。数值不是拍脑袋，
+        // 目标：简洁高效美观，而不是臃肿。数值不是拍脑袋，
         // 逐条来自 doc/research/agent-ui-design-references.md §4.4 的 token 表
         //（该表由 Apple HIG 可执行约束 + Fluent 2 的 4px 阶梯 + 官方包实测值得出）：
         //   卡片圆角 16 → 12px   （Apple「简洁」取向，§4.4 明列「从现 16px 收紧」）
