@@ -406,6 +406,20 @@ window.__ModuleLoader__.load({
       'conn.loadingFrameSuffix': [" 网页…", " page…"],
       'toolbar.openInBridge': ["在桥自带的浏览器窗口中打开此站点（这里的登录会被保存并用于自动化；官方内置浏览器是独立 iframe，在那里登录桥不会知道）", "Open this site in the bridge's own window (its sign-in is saved for automation; the built-in browser is a separate iframe and the bridge cannot see sign-ins there)"],
       'browser.downloadFailed': ["浏览器下载未成功", "Browser download did not succeed"],
+      'account.import': ["导入本机登录态", "Import local sign-in"],
+      'account.window': ["独立窗口", "Separate window"],
+      'account.confirmDelete': ["确认删除", "Confirm delete"],
+      'account.delete': ["删除", "Delete"],
+      'tools.savedOn': ["已开启。下一次发送起，网页会话将注入工具调用教学。", "On. From the next send, tool-calling instructions are injected into the web conversation."],
+      'tools.savedOff': ["已关闭。下一次发送起按纯网页会话整段重建。", "Off. From the next send the conversation is rebuilt as a pure web session."],
+      'loginTitle.uncertain': ["登录特征未命中、无法确认（≠未登录）；可点「检测」按站点特征重新核验", "No login marker matched, so this cannot be confirmed (≠ signed out); click Detect to re-check against the site's markers"],
+      'loginTitle.inputFallback': ["该站点未声明未登录特征，按输入框存在与否判定——游客页自带输入框时可能误报，请以「检测」为准", "This site declares no signed-out marker, so it is inferred from the composer's presence — a guest page with a composer can false-positive; trust Detect instead"],
+      'loginTitle.stale': ["此结论来自旧版本判定，已被忽略；点「检测」按站点特征重新核验", "This verdict came from an older version and is ignored; click Detect to re-check against the site's markers"],
+      'panel.title': ["网页桥接", "Web bridge"],
+      'panel.webSites': ["Web 站点", "Web sites"],
+      'panel.description': ["按站点打开网页，一个站点一个标签，可并列多个", "Open a page per site, one tab each, several side by side"],
+      'panel.reload': ["刷新网页", "Reload page"],
+      'panel.toggleWindow': ["切换独立窗口", "Toggle separate window"],
       'setup.openGithub': ["在 GitHub 打开项目主页（新标签）", "Open the project home page on GitHub (new tab)"],
       'setup.siteGapTitle': ["该站点两次发送之间的最小间隔（毫秒）", "Minimum gap between two sends to this site (ms)"],
       'setup.clearSiteGap': ["删除该站点的覆盖，回落到上面的全局间隔", "Remove this site's override and fall back to the global gap above"],
@@ -2004,17 +2018,17 @@ window.__ModuleLoader__.load({
             h('span', { className: 'hwb-row-actions' },
               h('button', { disabled: busySite !== null, onClick: () => doLogin(s.accountKey) },
                 busySite === s.accountKey ? '等待登录完成…' : s.loggedIn === true ? '更换账户' : '登录'),
-              h('button', { disabled: busySite !== null, onClick: () => checkLogin(s.accountKey) }, '检测'),
+              h('button', { disabled: busySite !== null, onClick: () => checkLogin(s.accountKey) }, t('common.detect')),
               h('button', {
                 disabled: busySite !== null,
                 title: t('account.importTitle'),
                 onClick: () => importCookies(s.accountKey),
-              }, '导入本机登录态'),
+              }, t('account.import')),
               h('button', {
                 disabled: busySite !== null,
                 title: t('account.openWindowTitle'),
                 onClick: () => toggleWindow(s.accountKey),
-              }, '独立窗口'),
+              }, t('account.window')),
               // 「删除」（0.19.59，用户 2026-10-03 指令）：删掉这个账户在本机的
               // 全部数据。它是**破坏性**动作，因此排在四个常规动作之后（最右侧、
               // 离手最远），并且要**两次点击**才生效（见 removeAccount 的注释：
@@ -2025,17 +2039,17 @@ window.__ModuleLoader__.load({
                     key: 'confirm-del', className: 'danger', disabled: busySite !== null,
                     title: t('account.deleteConfirmTitle'),
                     onClick: () => removeAccount(s),
-                  }, '确认删除'),
+                  }, t('account.confirmDelete')),
                   h('button', {
                     key: 'cancel-del', disabled: busySite !== null,
                     onClick: () => setConfirming(null),
-                  }, '取消'),
+                  }, t('common.cancel')),
                 ]
                 : h('button', {
                   className: 'danger', disabled: busySite !== null,
                   title: t('account.deleteTitle'),
                   onClick: () => setConfirming(s.accountKey),
-                }, '删除'))),
+                }, t('account.delete')))),
           results[s.accountKey] && h('p', {
             className: 'hwb-hint indent ' + (results[s.accountKey].ok ? 'ok' : results[s.accountKey].tone === 'idle' ? '' : 'bad'),
             role: 'status',
@@ -2547,8 +2561,8 @@ window.__ModuleLoader__.load({
           setToolsEnabled(nv); setToolsSaved(nv);
           setToolsDialogOpen(false);
           setToolsNotice(v
-            ? '已开启。下一次发送起，网页会话将注入工具调用教学。'
-            : '已关闭。下一次发送起按纯网页会话整段重建。');
+            ? t('tools.savedOn')
+            : t('tools.savedOff'));
         } catch (e) { setError(e.message); }
         finally { setPending(false); }
       }
@@ -4188,9 +4202,9 @@ window.__ModuleLoader__.load({
       // 结论，不能被读成二态里的某一态。
       const statusTitle = row => {
         if (!row) return '';
-        if (row.loginState === 'uncertain') return '登录特征未命中、无法确认（≠未登录）；可点「检测」按站点特征重新核验';
-        if (row.loginBasis === 'input-fallback') return '该站点未声明未登录特征，按输入框存在与否判定——游客页自带输入框时可能误报，请以「检测」为准';
-        if (row.loginBasis === 'stale') return '此结论来自旧版本判定，已被忽略；点「检测」按站点特征重新核验';
+        if (row.loginState === 'uncertain') return t('loginTitle.uncertain');
+        if (row.loginBasis === 'input-fallback') return t('loginTitle.inputFallback');
+        if (row.loginBasis === 'stale') return t('loginTitle.stale');
         return '';
       };
       // 0.19.x 边界1：登录态**不再**挡网页。右栏一打开就逐站 connect 拉起浏览器、挂
@@ -5258,7 +5272,7 @@ window.__ModuleLoader__.load({
           // 官方 ui-settings-general 自己就是这么读会话的。
           return ctx.slots.inject('settings.section', () => ctx.slots.register({
             name: 'settings.section', id: 'webcode', order: 110,
-            label: () => '网页桥接',
+            label: () => t('panel.title'),
           }, SettingsSection));
         } catch (e) { warn('settings section', e); }
       });
@@ -5430,7 +5444,7 @@ window.__ModuleLoader__.load({
        */
       const SiteTabTitle = (props) => {
         const sid = siteTabParams(props).siteId;
-        const label = sid ? siteName(sid) : 'Web 站点';
+        const label = sid ? siteName(sid) : t('panel.webSites');
         return h('span', { className: 'hwb-tab-title' },
           h('span', { className: 'hwb-tab-title-glyph', 'aria-hidden': 'true' }, h(DwbMark, { size: 13 })),
           h('span', { className: 'hwb-tab-title-text' }, label));
@@ -5447,7 +5461,7 @@ window.__ModuleLoader__.load({
             guide: [{
               order: 55,
               title: () => 'Web Bridge',
-              description: () => '按站点打开网页，一个站点一个标签，可并列多个',
+              description: () => t('panel.description'),
               // 右栏 guide 的**主界面大图标**（用户要的第 2 处）。
               // 契约：`SidebarRightGuideEntry.icon?: ComponentType<IconProps>`——
               // 不给时官方画一个立方体占位符，那正是「默认图标」的来源。
@@ -5576,7 +5590,7 @@ window.__ModuleLoader__.load({
         try {
           return ctx.slots.inject('sidebar.right.tab.menu.item', () => ctx.slots.register(
             { name: 'sidebar.right.tab.menu.item', id: 'webcode-reload' },
-            menuItem('reload', '刷新网页', () => actions.reload()),
+            menuItem('reload', t('panel.reload'), () => actions.reload()),
           ));
         } catch (e) { warn('tab menu item (reload)', e); }
       });
@@ -5584,7 +5598,7 @@ window.__ModuleLoader__.load({
         try {
           return ctx.slots.inject('sidebar.right.tab.menu.item', () => ctx.slots.register(
             { name: 'sidebar.right.tab.menu.item', id: 'webcode-window' },
-            menuItem('window', '切换独立窗口', () => actions.toggleWindow()),
+            menuItem('window', t('panel.toggleWindow'), () => actions.toggleWindow()),
           ));
         } catch (e) { warn('tab menu item (window)', e); }
       });
