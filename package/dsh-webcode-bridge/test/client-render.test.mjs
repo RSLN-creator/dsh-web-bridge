@@ -16,6 +16,7 @@ import path from 'node:path';
 import { fileURLToPath } from 'node:url';
 
 const here = path.dirname(fileURLToPath(import.meta.url));
+import * as panelI18n from '../lib/panel-i18n.js';
 const CLIENT = path.resolve(here, '../lib/client.cjs');
 
 /**
@@ -2409,7 +2410,7 @@ test('★ 0.19.0 站点标签：站点不得被「有独立窗口就切过去」
  *   · verified-out       → 「未登录」；
  *   · 无 loginState 的旧行 → 保持旧二态行为（零回归）。
  */
-test('★ #60 登录三态：uncertain 必须渲染「待确认」而不是「未登录」', () => {
+test('★ #60 登录三态：uncertain 必须渲染「待确认」而不是「未登录」', async () => {
   const src = bridgeSrcFrom('client.cjs');
   /** 从 client.cjs 源码里取出一个 `const <name> = row => { ... };` 的函数体原样求值。 */
   function extractRowFn(name) {
@@ -2418,15 +2419,29 @@ test('★ #60 登录三态：uncertain 必须渲染「待确认」而不是「�
     const end = src.indexOf('\n      };', start);
     assert.ok(end > start, `${name} 的函数体必须能定位到结尾`);
     const body = src.slice(src.indexOf('{', start), end + '\n      };'.length - 1);
+    // 0.22.5（F4）：`statusLabel` 现在走 `t()`（面板双语词典）。求值时把**真实的
+    // 词条表与 t 实现**注入进去——直接用真词典，而不是在测试里另抄一份中文，
+    // 否则「词典改坏了」这件事在测试里看不见（本仓库记过多次「两份口径」）。
+    const { PANEL_MSG } = panelI18n;
+    const t = (key) => {
+      const e = PANEL_MSG[key];
+      if (!e) return '⟨' + key + '⟩';
+      return e.zh;
+    };
     // eslint-disable-next-line no-new-func
-    return new Function('row', body);
+    // ⚠ 不要 `.bind(null)`：那会把上面传入的 `t` 参数丢掉，运行期变成
+    // `TypeError: t is not a function`（第一版就是这么错的）。
+    const f = new Function('row', 't', body);
+    return (row) => f(row, t);
   }
   const statusLabel = extractRowFn('statusLabel');
   const statusClass = extractRowFn('statusClass');
   const statusTitle = extractRowFn('statusTitle');
+  // 绑定 t 之后的调用器（extractRowFn 返回的是已 bind 的，直接调即可）。
+  const L = (row) => statusLabel(row);
 
   // ① 三态核心：probe-fallback（uncertain）**不得**被画成「未登录」。
-  assert.equal(statusLabel({ loggedIn: false, loginState: 'uncertain', loginBasis: 'probe-fallback' }), '待确认',
+  assert.equal(L({ loggedIn: false, loginState: 'uncertain', loginBasis: 'probe-fallback' }), '待确认',
     'uncertain 必须显示「待确认」——它既不等于已登录、也不等于未登录（#60）');
   assert.equal(statusClass({ loggedIn: false, loginState: 'uncertain' }), 'idle',
     'uncertain 的样式必须是灰色 idle，不能是红色 bad（「不知道」不该被画成「未登录」）');
@@ -2434,15 +2449,15 @@ test('★ #60 登录三态：uncertain 必须渲染「待确认」而不是「�
     'uncertain 的 title 必须解释「无法确认（≠未登录）」并提示可点检测重新核验');
   assert.match(statusTitle({ loginState: 'uncertain' }), /检测/, 'title 必须给出下一步动作');
   // ② verified-in / verified-out 与旧行为逐字一致。
-  assert.equal(statusLabel({ loggedIn: true, loginState: 'verified-in' }), '已登录');
-  assert.equal(statusLabel({ loggedIn: true, loginState: 'verified-in', loggedInCached: true }), '已登录(缓存)');
-  assert.equal(statusLabel({ loggedIn: false, loginState: 'verified-out', loginBasis: 'probe-bad' }), '未登录');
+  assert.equal(L({ loggedIn: true, loginState: 'verified-in' }), '已登录');
+  assert.equal(L({ loggedIn: true, loginState: 'verified-in', loggedInCached: true }), '已登录(缓存)');
+  assert.equal(L({ loggedIn: false, loginState: 'verified-out', loginBasis: 'probe-bad' }), '未登录');
   assert.equal(statusClass({ loggedIn: true, loginState: 'verified-in' }), 'ok');
   assert.equal(statusClass({ loggedIn: false, loginState: 'verified-out' }), 'bad');
   // ③ 旧行（无 loginState 字段）行为零位移。
-  assert.equal(statusLabel({ loggedIn: true }), '已登录');
-  assert.equal(statusLabel({ loggedIn: false }), '未登录');
-  assert.equal(statusLabel({ loggedIn: null }), '待检查');
+  assert.equal(L({ loggedIn: true }), '已登录');
+  assert.equal(L({ loggedIn: false }), '未登录');
+  assert.equal(L({ loggedIn: null }), '待检查');
   assert.equal(statusClass({ loggedIn: true }), 'ok');
   assert.equal(statusClass({ loggedIn: false }), 'bad');
   // ④ 三态必须以 loginState 为**优先**判据（不能被 loggedIn 二态抢先）。

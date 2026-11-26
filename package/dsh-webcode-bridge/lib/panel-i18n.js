@@ -1,0 +1,157 @@
+// panel-i18n.js — 原生面板（client.cjs）的双语层（0.22.5，F4 / long-term-issues #85）。
+//
+// ## 为什么单独一个模块
+//
+// `client.cjs` 是**注入宿主 UI 的单文件 bundle**：它不能 import `lib/` 下的任何
+// ESM 模块（`__ModuleLoader__` 的 require 只认平台种子），所以词典与运行时都得
+// 内联在里面。但**词条本身**是数据，放这里能被离线测试直接读——
+// `test/panel-i18n.test.mjs` 用它钉住「zh/en 键集相等」这条总判据。
+//
+// 这与独立设置页（`settings-page.js`）的分工一致：那边是**服务端渲染的 HTML**
+// （i18n 靠成对 span + CSS 切换），这边是**React 渲染的原生面板**（i18n 靠一张
+// 词典 + 一个 t() 函数）。两种机制不能互换，但**语言判定规则必须同源**：
+// 都读 `localStorage('webcode-settings-lang')`，没存过按 `navigator.language` 判。
+//
+// ## 纪律（照 #85 的三步走）
+//
+// 1. **先立护栏**：zh / en 键集必须**完全相等**（多一条少一条都红）；
+// 2. **词典唯一**：不许在渲染函数里散落第二份字典；
+// 3. **红线不动**：错误码本体（`error-codes.js`）与教学文本（`agent-preset.js`）
+//    **不翻译**——前者是机读契约，后者是协议真源。
+//
+// ## 现状（如实）
+//
+// 本文件是「基础设施 + 已迁移的那批词条」。原生面板**尚未全量迁移**（约 96 处
+// `h()` 里的中文串）：#85 记过的推迟理由是「没有真机渲染验证手段，不盲改 300+ 串」。
+// 本轮先把机制与护栏立起来，后续每轮迁移一批、每批都有护栏兜住——而不是等
+// 「一次性全改完」才第一次验证。
+
+/**
+ * 词条表。**zh 是正本，en 是覆盖**；两边键集必须相等（护栏钉住）。
+ *
+ * 键名规范：`<区域>.<用途>`（如 `toolbar.retry`），便于按界面分区排查。
+ * 值可以是字符串，也可以是**函数**（带参数拼接的句子）——函数值两边签名必须一致。
+ */
+export const PANEL_MSG = Object.freeze({
+  // —— 通用动作 ——
+  'common.retry': { zh: '重试', en: 'Retry' },
+  'common.cancel': { zh: '取消', en: 'Cancel' },
+  'common.close': { zh: '关闭', en: 'Close' },
+  'common.refresh': { zh: '刷新', en: 'Refresh' },
+  'common.loading': { zh: '加载中…', en: 'Loading…' },
+  'common.unknown': { zh: '未知', en: 'Unknown' },
+  'common.detect': { zh: '检测', en: 'Detect' },
+
+  // —— 连接态（0.22.5 新增的四态，与 client.cjs 的 connectState 一一对应）——
+  'conn.connecting': { zh: '未连接', en: 'Not connected' },
+  'conn.loading': { zh: '加载中', en: 'Loading' },
+  'conn.down': { zh: '网络不可达', en: 'Network unreachable' },
+  'conn.blocked': { zh: '被拦截', en: 'Blocked by site' },
+  'conn.error': { zh: '连接失败', en: 'Connection failed' },
+
+  // —— 登录态 ——
+  'login.checking': { zh: '待检查', en: 'Not checked' },
+  'login.uncertain': { zh: '待确认', en: 'Unconfirmed' },
+  'login.out': { zh: '未登录', en: 'Signed out' },
+  'login.in': { zh: '已登录', en: 'Signed in' },
+  'login.inCached': { zh: '已登录(缓存)', en: 'Signed in (cached)' },
+  'login.inUnverified': { zh: '已登录(未核验)', en: 'Signed in (unverified)' },
+
+  // —— 工具栏 / 面板 ——
+  'toolbar.refreshPage': { zh: '刷新当前站点网页（重新加载镜像页面）', en: 'Reload this site\u2019s page (reload the mirror)' },
+  'toolbar.refreshAria': { zh: '刷新右侧网页', en: 'Reload the page on the right' },
+  'toolbar.openWindow': { zh: '在独立窗口中打开真实网页', en: 'Open the real page in a separate window' },
+  'toolbar.closeWindow': { zh: '收起独立窗口（回到无头运行）', en: 'Close the separate window (back to headless)' },
+  'toolbar.switching': { zh: '切换中', en: 'Switching' },
+
+  // —— 浏览器就绪度（F1）——
+  'browser.needTitle': { zh: '需要先准备浏览器', en: 'A browser is required first' },
+  'browser.download': { zh: '下载浏览器', en: 'Download browser' },
+  'browser.downloading': { zh: '下载中…（约 150 MB，请勿关闭）', en: 'Downloading… (~150 MB, keep this page open)' },
+  'browser.recheck': { zh: '重新检测', en: 'Check again' },
+
+  // —— 等待统计 ——
+  'wait.title': { zh: '等待统计', en: 'Wait statistics' },
+  'wait.none': { zh: '本会话尚无等待记录。', en: 'No waits recorded in this session yet.' },
+});
+
+/** 支持的语言标签。与独立设置页同一套（`webcode-settings-lang` 存的就是这两个值）。 */
+export const PANEL_LANGS = Object.freeze(['zh', 'en']);
+
+/**
+ * 判定当前语言：显式选择优先，其次浏览器语言，最后 zh。
+ *
+ * **与独立设置页的规则逐字相同**（那边 `settings-page.js` 也是这一套）：
+ * 两处判据分叉会表现为「设置页是英文、面板还是中文」，而用户改的是同一个偏好。
+ *
+ * @param {{getItem?: (k: string) => (string|null), language?: string}} [env]
+ *   可注入的宿主（测试用）：`{ getItem, language }`。缺省读真实 localStorage / navigator。
+ * @returns {'zh'|'en'}
+ */
+export function pickLang(env) {
+  // 注入了 env 就**完全用它**，不再回退读全局——否则测试里传 `language: ''`
+  // 会静默读到本机真实的 navigator.language（本机是 en 环境），用例就变成
+  // 「测了宿主环境」而不是「测了这段逻辑」。这个坑在跨机器 CI 上会翻。
+  const injected = env && typeof env === 'object';
+  const store = injected
+    ? { getItem: typeof env.getItem === 'function' ? env.getItem : () => null }
+    : (() => {
+      try { return typeof localStorage !== 'undefined' ? localStorage : { getItem: () => null }; } catch { return { getItem: () => null }; }
+    })();
+  let saved = null;
+  try { saved = store.getItem('webcode-settings-lang'); } catch { saved = null; }
+  if (saved === 'en' || saved === 'zh') return saved;
+  let nav = '';
+  if (injected) {
+    nav = typeof env.language === 'string' ? env.language : '';
+  } else {
+    try { nav = (typeof navigator !== 'undefined' && navigator.language) || ''; } catch { nav = ''; }
+  }
+  // 只看前缀：en-US / en-GB / zh-CN / zh-TW 都归到所属大语言（与设置页一致）。
+  return String(nav).toLowerCase().startsWith('en') ? 'en' : 'zh';
+}
+
+/**
+ * 取一条词条。**缺键时回落中文原文并留可识别标记**，不抛错——面板不能因为少一条
+ * 翻译就白屏（那是本仓库反复记的「一块坏拖垮整块」）。
+ *
+ * @param {string} key PANEL_MSG 的键
+ * @param {'zh'|'en'} lang
+ * @param {object} [vars] 供函数值词条使用
+ * @returns {string}
+ */
+export function panelText(key, lang, vars) {
+  const entry = PANEL_MSG[key];
+  if (!entry) return '⟨' + key + '⟩';         // 缺键：可见的占位，便于一眼发现漏翻
+  const v = lang === 'en' ? entry.en : entry.zh;
+  if (typeof v === 'function') { try { return v(vars || {}); } catch { return ''; } }
+  return v;
+}
+
+/**
+ * 自检：zh / en 键集必须完全相等，且函数值两侧签名一致（要么都函数、要么都不）。
+ *
+ * 供 `test/panel-i18n.test.mjs` 与面板启动时的 dev 断言共用——**唯一判据只写一处**。
+ *
+ * @returns {{ok: boolean, problems: string[]}}
+ */
+export function auditPanelMsg() {
+  const problems = [];
+  for (const [k, e] of Object.entries(PANEL_MSG)) {
+    if (!e || typeof e !== 'object') { problems.push(k + '：词条必须是 { zh, en } 对象'); continue; }
+    const hasZh = Object.prototype.hasOwnProperty.call(e, 'zh');
+    const hasEn = Object.prototype.hasOwnProperty.call(e, 'en');
+    if (!hasZh) problems.push(k + '：缺 zh');
+    if (!hasEn) problems.push(k + '：缺 en');
+    if (hasZh && hasEn && (typeof e.zh === 'function') !== (typeof e.en === 'function')) {
+      problems.push(k + '：zh/en 一侧是函数、另一侧不是（签名必须一致）');
+    }
+    for (const side of ['zh', 'en']) {
+      const v = e[side];
+      if (v === undefined) continue;
+      if (typeof v !== 'string' && typeof v !== 'function') problems.push(k + '.' + side + '：只能是字符串或函数');
+      if (typeof v === 'string' && !v.trim()) problems.push(k + '.' + side + '：空串');
+    }
+  }
+  return { ok: problems.length === 0, problems };
+}

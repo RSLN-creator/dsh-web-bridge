@@ -129,6 +129,74 @@ window.__ModuleLoader__.load({
      * @param {*} e 失败原因（打印 message 优先）
      */
     const warn = (what, e) => console.warn('[webcode-bridge] ' + what + ' failed:', e && e.message ? e.message : e);
+    // ---- 原生面板双语（0.22.5，F4 / long-term-issues #85）--------------------
+    //
+    // ## 为什么内联而不 import
+    //
+    // 本文件是**注入宿主 UI 的单文件 bundle**：`__ModuleLoader__` 的 require 只认平台
+    // 种子，不支持相对路径（见文件头）。因此词典只能内联在这里。
+    // **词条的正本在 `lib/panel-i18n.js` 的 `PANEL_MSG`**，两处的键集由
+    // `test/panel-i18n.test.mjs` 钉住相等——内联的是副本，不是第二个真相来源。
+    //
+    // ## 语言判定与独立设置页同源
+    //
+    // 都读 `localStorage('webcode-settings-lang')`，没存过按 `navigator.language`
+    // 前缀判。两处判据分叉会表现为「设置页是英文、面板还是中文」——用户改的是同一个偏好。
+    //
+    // ## 现状（如实）
+    //
+    // 这是**基础设施 + 已迁移的那批词条**（连接态 / 登录态 / 通用动作 / 浏览器就绪度）。
+    // 面板仍有大量中文字面量未迁移：#85 记过的推迟理由是「没有真机渲染验证手段，
+    // 不盲改 300+ 串」。后续每轮迁移一批，每批都有键集护栏兜住。
+    const PANEL_LANG = (() => {
+      try {
+        const saved = localStorage.getItem('webcode-settings-lang');
+        if (saved === 'en' || saved === 'zh') return saved;
+      } catch { /* 隐私模式等拿不到 localStorage：退回按浏览器语言判 */ }
+      try { return String(navigator.language || '').toLowerCase().startsWith('en') ? 'en' : 'zh'; } catch { return 'zh'; }
+    })();
+    /** 词条内联副本（键集必须与 lib/panel-i18n.js 的 PANEL_MSG 相等，护栏钉住）。 */
+    const MSG = {
+      'common.retry': ['重试', 'Retry'],
+      'common.cancel': ['取消', 'Cancel'],
+      'common.close': ['关闭', 'Close'],
+      'common.refresh': ['刷新', 'Refresh'],
+      'common.loading': ['加载中…', 'Loading…'],
+      'common.unknown': ['未知', 'Unknown'],
+      'common.detect': ['检测', 'Detect'],
+      'conn.connecting': ['未连接', 'Not connected'],
+      'conn.loading': ['加载中', 'Loading'],
+      'conn.down': ['网络不可达', 'Network unreachable'],
+      'conn.blocked': ['被拦截', 'Blocked by site'],
+      'conn.error': ['连接失败', 'Connection failed'],
+      'login.checking': ['待检查', 'Not checked'],
+      'login.uncertain': ['待确认', 'Unconfirmed'],
+      'login.out': ['未登录', 'Signed out'],
+      'login.in': ['已登录', 'Signed in'],
+      'login.inCached': ['已登录(缓存)', 'Signed in (cached)'],
+      'login.inUnverified': ['已登录(未核验)', 'Signed in (unverified)'],
+      'toolbar.refreshPage': ['刷新当前站点网页（重新加载镜像页面）', 'Reload this site\u2019s page (reload the mirror)'],
+      'toolbar.refreshAria': ['刷新右侧网页', 'Reload the page on the right'],
+      'toolbar.openWindow': ['在独立窗口中打开真实网页', 'Open the real page in a separate window'],
+      'toolbar.closeWindow': ['收起独立窗口（回到无头运行）', 'Close the separate window (back to headless)'],
+      'toolbar.switching': ['切换中', 'Switching'],
+      'browser.needTitle': ['需要先准备浏览器', 'A browser is required first'],
+      'browser.download': ['下载浏览器', 'Download browser'],
+      'browser.downloading': ['下载中…（约 150 MB，请勿关闭）', 'Downloading… (~150 MB, keep this page open)'],
+      'browser.recheck': ['重新检测', 'Check again'],
+      'wait.title': ['等待统计', 'Wait statistics'],
+      'wait.none': ['本会话尚无等待记录。', 'No waits recorded in this session yet.'],
+    };
+    /**
+     * 取词条。**缺键时回落成可见占位**而不是空串——空串会让「漏翻」看起来像
+     * 「这里本来就没有字」，而 `⟨key⟩` 一眼就能被发现。
+     */
+    const t = (key) => {
+      const e = MSG[key];
+      if (!e) return '⟨' + key + '⟩';
+      return PANEL_LANG === 'en' ? e[1] : e[0];
+    };
+
     // 0.16.37：站点目录改成官方的**胶囊行**，因此要用官方三颗原语：
     //   · `Button`（variant:'ghost'）——官方 `TerminalGuide` 正是用它在胶囊里承载
     //     主区（图标+标题+说明）与右侧 44px 展开区。自己写 <button> 会丢掉官方
@@ -3868,14 +3936,14 @@ window.__ModuleLoader__.load({
       // 并提示可点「检测」重新核验。verified-in / verified-out 与旧行为逐字一致
       // （零回归）；没有三态字段的旧接口/测试替身仍走二态分支（行为零位移）。
       const statusLabel = row => {
-        if (!row || row.loggedIn == null) return '待检查';
-        if (row.loginState === 'uncertain') return '待确认';
-        if (row.loginState === 'verified-out') return '未登录';
+        if (!row || row.loggedIn == null) return t('login.checking');
+        if (row.loginState === 'uncertain') return t('login.uncertain');
+        if (row.loginState === 'verified-out') return t('login.out');
         if (row.loginState === 'verified-in') {
-          return row.loginVerified === false ? '已登录(未核验)' : (row.loggedInCached ? '已登录(缓存)' : '已登录');
+          return row.loginVerified === false ? t('login.inUnverified') : (row.loggedInCached ? t('login.inCached') : t('login.in'));
         }
-        if (row.loggedIn === true) return row.loggedInCached ? '已登录(缓存)' : '已登录';
-        return '未登录';
+        if (row.loggedIn === true) return row.loggedInCached ? t('login.inCached') : t('login.in');
+        return t('login.out');
       };
       const statusClass = row => {
         // 三态优先：uncertain 用灰色 idle（不是红 bad）——「不知道」不应被画成「未登录」。
@@ -3999,25 +4067,25 @@ window.__ModuleLoader__.load({
        * 「上游 4xx 也算可达」的立场一致）。
        */
       const connectState = (() => {
-        if (!active) return { kind: 'loading', label: '未连接', title: '正在连接该站点网页…' };
+        if (!active) return { kind: 'loading', label: t('conn.connecting'), title: '正在连接该站点网页…' };
         if (unreachable(siteId)) {
           const p = unreachable(siteId);
           return {
-            kind: 'down', label: '网络不可达',
+            kind: 'down', label: t('conn.down'),
             title: '桥无法从本机连到 ' + (p.origin || siteName(siteId)) + '（'
               + (p.reason || ('HTTP ' + p.status)) + '）——这是本机网络/代理或站点地区策略，与登录态无关',
           };
         }
         if (frameBlocked) {
           return {
-            kind: 'blocked', label: '被拦截',
+            kind: 'blocked', label: t('conn.blocked'),
             title: '站点把这层内嵌镜像拦成了 HTTP ' + active.status + '（与登录态无关）——请改用「独立窗口」打开',
           };
         }
         if (connectError) {
-          return { kind: 'error', label: '连接失败', title: '浏览器视图未能连接：' + connectError };
+          return { kind: 'error', label: t('conn.error'), title: '浏览器视图未能连接：' + connectError };
         }
-        if (!active.ready) return { kind: 'loading', label: '加载中', title: '网页已挂载，正在等待页面加载完成…' };
+        if (!active.ready) return { kind: 'loading', label: t('conn.loading'), title: '网页已挂载，正在等待页面加载完成…' };
         return { kind: 'ok', label: null, title: '' };
       })();
       // 渲染期永远按「对象」读：任何异步/旧值形态（字符串、null）都不得让整块
@@ -4075,7 +4143,7 @@ window.__ModuleLoader__.load({
       // 而不是「已登录」——用户问的第一个问题是「重发还是等」，而「已登录」回答不了。
       // 只在 `kind` 明确不是 ok 时接管（正常结束一律清空，不制造噪音）。
       const toolbarStateText = winBusy
-        ? '切换中'
+        ? t('toolbar.switching')
         : connectState.kind === 'ok'
           ? (stopInfo ? stopInfo.headline : statusLabel(siteStatus))
           : connectState.label;
