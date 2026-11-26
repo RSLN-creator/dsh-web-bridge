@@ -2359,7 +2359,19 @@ test('★ 0.19.37 站点健康度圆点：三色聚合判据 + 挂在标题行 +
   assert.ok(/hwb-group-row/.test(src), '标题行必须能两端对齐（圆点在右上角）');
   assert.ok(/siteHealthOf\(settingsTab\)/.test(src), '圆点必须挂在当前站点 tab 的标题行上');
   // 颜色是唯一视觉载体 ⇒ 读屏必须有含义（用户要求只用颜色，但可访问性不能一起丢）。
-  assert.ok(/aria-label.*账户状态/.test(src), '圆点必须有 aria-label 说明含义（颜色不是唯一载体）');
+  //
+  // 0.22.5（F4）：文案已迁到 `t('site.accountStatus')`，不再有中文字面量。
+  // 判据改成「aria-label 里有那个词条键，且词典里的 zh 值确实含『账户状态』」——
+  // 仍然验证「读屏能听到含义」，只是经由词典。
+  assert.ok(/aria-label.*(账户状态|site\.accountStatus)/.test(src),
+    '圆点必须有 aria-label 说明含义（颜色不是唯一载体）');
+  {
+    const { PANEL_MSG } = panelI18n;
+    assert.ok(PANEL_MSG['site.accountStatus'], 'site.accountStatus 必须在词典里');
+    assert.match(PANEL_MSG['site.accountStatus'].zh, /账户状态/, '词典 zh 值必须真的含「账户状态」');
+    assert.ok(PANEL_MSG['site.accountStatus'].en && PANEL_MSG['site.accountStatus'].en.trim(),
+      '英文侧也不能空（读屏在英文环境下同样要有含义）');
+  }
   // 旧「已登录」占位框必须消失。
   //
   // 判据盯**渲染表达式与 CSS 规则**，不扫整份源码——这条注释本身就要写出

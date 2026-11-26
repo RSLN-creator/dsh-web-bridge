@@ -219,6 +219,40 @@ window.__ModuleLoader__.load({
       'wait.noCalls': ['尚无调用记录（完成一次生成后此处显示实测速度）', 'No calls yet (measured speed appears after one generation)'],
       'wait.firstCall': ['首次网页调用完成后显示实测数据', 'Measured data appears after the first web call'],
       'wait.noneShort': ['暂无记录', 'No records'],
+      'tools.rowLabel': ["工具调用", "Tool calling"],
+      'tools.onHint': ["已开启：点击关闭，回到纯网页会话（下一次发送起生效）", "On: click to turn off and return to a pure web session (takes effect on the next send)"],
+      'tools.offHint': ["已关闭（默认）：点击开启本地工具调用——会先弹出确认", "Off (default): click to enable local tool calling — a confirmation appears first"],
+      'tools.stateOn': ["已开启", "On"],
+      'tools.stateOff': ["已关闭（默认）", "Off (default)"],
+      'common.off': ["关闭", "Off"],
+      'tools.summaryOn': ["网页会话注入了工具调用教学：网页模型可提议调用本机工具，执行与审批仍在 DSH。", "Tool-calling instructions are injected into the web conversation: the web model may propose local tool calls; execution and approval stay in DSH."],
+      'tools.summaryOff': ["纯网页会话：网页模型只收到你的原话，与浏览器一致；不注入任何提示词，不回放任何调用。", "Pure web session: the web model receives exactly your words, matching the browser; no prompt injection and no call replay."],
+      'setup.sendGapGlobal': ["发送间隔（全局）", "Send gap (global)"],
+      'setup.sendGap': ["发送间隔", "Send gap"],
+      'setup.secondsSuffix': [" 秒", " s"],
+      'setup.custom': ["自定义…", "Custom…"],
+      'setup.savedNextSend': ["已保存。下一次发送起生效。", "Saved. Takes effect on the next send."],
+      'common.save': ["保存", "Save"],
+      'setup.gapBasis': ["间隔基准", "Gap basis"],
+      'setup.promptDelivery': ["提示词投递", "Prompt delivery"],
+      'setup.transport': ["投递形态", "Delivery mode"],
+      'setup.savedNextTurn': ["已保存。下一轮起生效。", "Saved. Takes effect from the next turn."],
+      'setup.speedAndWait': ["速度与等待", "Speed and waiting"],
+      'update.onGithub': ["GitHub Releases 上也是", "GitHub Releases also has"],
+      'site.accountSection': [" 的账户与登录", " — accounts and sign-in"],
+      'site.accountStatus': [" 账户状态：", " account status: "],
+      'site.gapSection': [" 的排队间隔", " — send pacing"],
+      'site.transportSection': [" 的投递形态", " — delivery mode"],
+      'setup.followGlobal': ["跟随全局", "Follow global"],
+      'setup.deliverAttach': ["附件投递", "Attachment"],
+      'setup.deliverText': ["纯文本", "Plain text"],
+      'site.modelSection': [" 的模型", " — models"],
+      'site.useAsMain': ["用本站点作为主线默认", "Use this site as the main line"],
+      'site.firstPromptSection': [" 的首轮提示词", " — first-turn prompt"],
+      'tools.label': ["本地工具调用", "Local tool calling"],
+      'site.thinkOverride': ["深度思考（本站覆盖）", "Deep thinking (site override)"],
+      'site.thinkOverrideNote': ["本站档优先；与上方全局设置是两条独立配置", "The site value wins; it is a separate setting from the global one above"],
+      'site.taskMode': ["任务模式", "Task mode"],
       'tools.onTitle': ["本地工具调用已开启：网页模型可提议调用本机工具，执行与逐次审批仍由 DSH 完成。选择「关闭」回到纯网页会话（下一次发送起生效）", "Local tool calling is on: the web model may propose calls to your machine's tools; execution and per-call approval still go through DSH. Choose Off to return to a pure web session (takes effect on the next send)."],
       'tools.labelShort': ["本地工具", "Local tools"],
       'tools.confirmBody': ["开启后，桥会在网页会话的首条消息里注入本地工具调用教学：网页模型将能提议调用你本机的工具（真正的执行与逐次审批仍由 DSH 的权限系统完成）；注入内容对站点可见，被站点识别为自动化的面会变宽。", "When on, the bridge injects local tool-calling instructions into the first message of the web conversation: the web model may propose calls to tools on your machine (execution and per-call approval still go through DSH's permission system); the injected text is visible to the site, widening the surface for being flagged as automation."],
@@ -2604,7 +2638,7 @@ window.__ModuleLoader__.load({
                 title: updateInfo.status === 'outdated'
                   ? '当前 v' + updateInfo.current + '，GitHub Releases 上是 v' + updateInfo.latest
                   : updateInfo.status === 'current'
-                    ? 'GitHub Releases 上也是 v' + (updateInfo.latest || updateInfo.current)
+                    ? t('update.onGithub') + ' v' + (updateInfo.latest || updateInfo.current)
                     : '检查失败：' + (updateInfo.reason || '未知原因'),
               }, 'v' + updateInfo.current + (updateInfo.status === 'outdated' ? ' → v' + updateInfo.latest : ''))
               : (build?.version ? h('span', { className: 'hwb-version' }, 'v' + build.version) : null),
@@ -2673,12 +2707,12 @@ window.__ModuleLoader__.load({
           (() => {
             const health = siteHealthOf(settingsTab);
             return h('h3', { className: 'hwb-group first hwb-group-row' },
-              h('span', null, siteName(settingsTab) + ' 的账户与登录'),
+              h('span', null, siteName(settingsTab) + t('site.accountSection')),
               health ? h('span', {
                 className: 'hwb-dot ' + health,
                 role: 'img',
                 // 颜色是唯一视觉载体 ⇒ 读屏必须能读出含义。
-                'aria-label': siteName(settingsTab) + ' 账户状态：' + healthLabel(health),
+                'aria-label': siteName(settingsTab) + t('site.accountStatus') + healthLabel(health),
                 // `title` 给逐账户的登录依据（哪一个账户、凭什么判的）。
                 // 它顺带让 `basisText` 保持**有调用方**——删掉徽章后它一度成了
                 // 死代码，而那正是它存在意义的反面：那句话是给「未登录看起来像
@@ -2703,7 +2737,7 @@ window.__ModuleLoader__.load({
           const draft = cur === null ? Math.min(600000, Math.max(0, Math.round(Number(sendGapMs) || 0))) : cur;
           const presets = [0, 2000, 5000, 10000, 30000, 60000];
           return h('div', { className: 'hwb-card' },
-            h('h3', { className: 'hwb-group first' }, siteName(settingsTab) + ' 的排队间隔'),
+            h('h3', { className: 'hwb-group first' }, siteName(settingsTab) + t('site.gapSection')),
             h('div', { className: 'hwb-row' }, h('span', { className: 'hwb-row-label' }, t('setup.sendGap')),
               h('div', { className: 'hwb-row-main' },
                 h('select', {
@@ -2761,21 +2795,21 @@ window.__ModuleLoader__.load({
             // 卡名不带「提示词投递」四个字：那是**全局页**那张卡的标题，而站点页的
             // 「不得出现全局卡」由 test/client-render.test.mjs 的 0.16.38 作用域用例按
             // 词钉住——同词会让那条护栏分不清「全局卡漏到站点页」与「站点卡起了同名」。
-            h('h3', { className: 'hwb-group first' }, siteName(settingsTab) + ' 的投递形态'),
+            h('h3', { className: 'hwb-group first' }, siteName(settingsTab) + t('site.transportSection')),
             h('div', { className: 'hwb-row' }, h('span', { className: 'hwb-row-label' }, t('setup.transport')),
               h('div', { className: 'hwb-row-main' },
                 h('label', { className: 'hwb-consent', title: t('setup.followGlobalTitle') },
                   h('input', { type: 'radio', name: 'hwb-site-transport', checked: cur === null, disabled: pending,
                     onChange: () => saveSiteTransport(settingsTab, null) }),
-                  h('span', null, '跟随全局')),
+                  h('span', null, t('setup.followGlobal'))),
                 h('label', { className: 'hwb-consent', title: t('setup.attachTitle') },
                   h('input', { type: 'radio', name: 'hwb-site-transport', checked: cur === 'attach', disabled: pending,
                     onChange: () => saveSiteTransport(settingsTab, 'attach') }),
-                  h('span', null, '附件投递')),
+                  h('span', null, t('setup.deliverAttach'))),
                 h('label', { className: 'hwb-consent', title: t('setup.inlineTitle') },
                   h('input', { type: 'radio', name: 'hwb-site-transport', checked: cur === 'inline', disabled: pending,
                     onChange: () => saveSiteTransport(settingsTab, 'inline') }),
-                  h('span', null, '纯文本')),
+                  h('span', null, t('setup.deliverText'))),
                 siteTransportNotice && h('span', { className: 'hwb-hint' }, siteTransportNotice))),
             h('p', { className: 'hwb-hint indent' }, cur === null
               ? t('setup.transportInherited')
@@ -2797,7 +2831,7 @@ window.__ModuleLoader__.load({
         //   · 主线落点       → defaultModel（全局单值），新会话未显式选模型时的落点；
         //   · 深度思考       → thinkMode（全局单值），只有 deepseek 站点的开关已校准。
         settingsTab && h('div', { className: 'hwb-card' },
-          h('h3', { className: 'hwb-group first' }, siteName(settingsTab) + ' 的模型'),
+          h('h3', { className: 'hwb-group first' }, siteName(settingsTab) + t('site.modelSection')),
           h('div', { className: 'hwb-row' }, h('span', { className: 'hwb-row-label' }, t('setup.siteDefaultModel')),
             h('div', { className: 'hwb-row-main' },
               // 只列**该站点**的模型：站点页的选择框里混进别的站点，等于把「这个站点
@@ -2834,7 +2868,7 @@ window.__ModuleLoader__.load({
                     setSiteModelNotice(t('setup.mainSet') + hit.id + t('setup.period'));
                   });
                 },
-              }, '用本站点作为主线默认'))),
+              }, t('site.useAsMain')))),
           // 深度思考：三态开关**只对 deepseek** 有意义（其余站点的 pill 契约未真机
           // 校准，不硬造开关）。判据从「默认模型落在哪个站点」改成「当前看的是哪个
           // 站点 tab」——模型管理搬到站点页之后，后者才是用户此刻在配的对象。
@@ -2862,7 +2896,7 @@ window.__ModuleLoader__.load({
           //（保存时删键）。两站都放，是因为全局档只对 deepseek 有真机校准，而站点档的
           // 语义是「这一站要不要覆盖全局」——glm 的站点档正是本轮要的用户可见入口。
           (settingsTab === 'deepseek' || settingsTab === 'glm') && h('div', { className: 'hwb-row' },
-            h('span', { className: 'hwb-row-label' }, '深度思考（本站覆盖）'),
+            h('span', { className: 'hwb-row-label' }, t('site.thinkOverride')),
             h('div', { className: 'hwb-row-main' },
               h('select', {
                 className: 'hwb-model-select',
@@ -2874,11 +2908,11 @@ window.__ModuleLoader__.load({
                 h('option', { value: 'follow', title: '不覆盖：完全跟随上方全局「深度思考」' }, '跟随全局'),
                 h('option', { value: 'on', title: '本站强制打开（覆盖全局；未真机校准的站点不点，见驱动）' }, '开'),
                 h('option', { value: 'off', title: '本站强制关闭（覆盖全局）' }, '关')),
-              h('span', { className: 'hwb-hint' }, '本站档优先；与上方全局设置是两条独立配置'))),
+              h('span', { className: 'hwb-hint' }, t('site.thinkOverrideNote')))),
           // GLM 任务模式（0.19.96）：写入 siteModeBySite.glm；空 = 删键 = 不动网页。
           // 选项文本逐字来自真机盘点（mode-inventory.md §1：任务/研究报告/PPT制作/数据分析）。
           settingsTab === 'glm' && h('div', { className: 'hwb-row' },
-            h('span', { className: 'hwb-row-label' }, '任务模式'),
+            h('span', { className: 'hwb-row-label' }, t('site.taskMode')),
             h('div', { className: 'hwb-row-main' },
               h('select', {
                 className: 'hwb-model-select',
@@ -2903,7 +2937,7 @@ window.__ModuleLoader__.load({
         // 因此这一卡只有三行：文件（可打开）+ 本网站指令（唯一可编辑）+ 只读模板
         //（默认折叠，用来核对「此刻真的在教什么」）。
         settingsTab && h('div', { className: 'hwb-card' },
-          h('h3', { className: 'hwb-group first' }, siteName(settingsTab) + ' 的首轮提示词'),
+          h('h3', { className: 'hwb-group first' }, siteName(settingsTab) + t('site.firstPromptSection')),
           h(SitePromptCard, {
             siteId: settingsTab,
             value: sitePromptBySite[settingsTab] || '',
@@ -2931,25 +2965,25 @@ window.__ModuleLoader__.load({
         // 开启必须过 ToolsEnableDialog 确认弹窗；关闭即时（降风险方向不加闸）。
         // role="switch"：这颗控件是布尔开关，读屏必须读出「开/关」而不是「按钮」。
         !settingsTab && h('div', { className: 'hwb-card' },
-          h('h3', { className: 'hwb-group first' }, '本地工具调用'),
-          h('div', { className: 'hwb-row' }, h('span', { className: 'hwb-row-label' }, '工具调用'),
+          h('h3', { className: 'hwb-group first' }, t('tools.label')),
+          h('div', { className: 'hwb-row' }, h('span', { className: 'hwb-row-label' }, t('tools.rowLabel')),
             h('div', { className: 'hwb-row-main' },
               h('button', {
                 type: 'button', role: 'switch', 'aria-checked': toolsEnabled,
                 className: 'hwb-switch' + (toolsEnabled ? ' on' : ''),
                 disabled: pending,
                 title: toolsEnabled
-                  ? '已开启：点击关闭，回到纯网页会话（下一次发送起生效）'
-                  : '已关闭（默认）：点击开启本地工具调用——会先弹出确认',
+                  ? t('tools.onHint')
+                  : t('tools.offHint'),
                 onClick: () => { if (toolsEnabled) applyToolsEnabled(false); else setToolsDialogOpen(true); },
               }),
               h('span', { className: 'hwb-tools-state' + (toolsEnabled ? ' on' : '') },
-                toolsEnabled ? '已开启' : '已关闭（默认）'),
+                toolsEnabled ? t('tools.stateOn') : t('tools.stateOff')),
               toolsNotice && h('span', { className: 'hwb-hint' }, toolsNotice))),
           h('p', { className: 'hwb-hint indent' },
             toolsEnabled
-              ? '网页会话注入了工具调用教学：网页模型可提议调用本机工具，执行与审批仍在 DSH。'
-              : '纯网页会话：网页模型只收到你的原话，与浏览器一致；不注入任何提示词，不回放任何调用。'),
+              ? t('tools.summaryOn')
+              : t('tools.summaryOff')),
           h(ToolsEnableDialog, {
             open: toolsDialogOpen, busy: pending,
             onCancel: () => setToolsDialogOpen(false),
@@ -2962,8 +2996,8 @@ window.__ModuleLoader__.load({
         // 本身是**全局回落档**（站点覆盖在站点页），因此留一张全局卡，只放间隔与
         // 基准两行——不把它塞进「连接」或「会话与子代理」里，那两张卡各有别的语义。
         !settingsTab && h('div', { className: 'hwb-card' },
-          h('h3', { className: 'hwb-group first' }, '发送间隔（全局）'),
-          h('div', { className: 'hwb-row' }, h('span', { className: 'hwb-row-label' }, '发送间隔'),
+          h('h3', { className: 'hwb-group first' }, t('setup.sendGapGlobal')),
+          h('div', { className: 'hwb-row' }, h('span', { className: 'hwb-row-label' }, t('setup.sendGap')),
             h('div', { className: 'hwb-row-main' },
               (() => {
                 const presets = [0, 2000, 5000, 10000, 30000, 60000];
@@ -2971,8 +3005,8 @@ window.__ModuleLoader__.load({
                 return [
                   h('select', { key: 'gap-preset', className: 'hwb-model-select', style: { maxWidth: '150px' }, value: presets.includes(gap) ? String(gap) : 'custom', disabled: pending,
                     onChange: e => { if (e.target.value !== 'custom') setSendGapMs(Number(e.target.value)); } },
-                    presets.map(p => h('option', { key: p, value: String(p) }, p === 0 ? '关闭' : (p / 1000) + ' 秒')),
-                    h('option', { value: 'custom' }, '自定义…')),
+                    presets.map(p => h('option', { key: p, value: String(p) }, p === 0 ? t('common.off') : (p / 1000) + t('setup.secondsSuffix'))),
+                    h('option', { value: 'custom' }, t('setup.custom'))),
                   h('input', { key: 'gap-input', type: 'number', className: 'hwb-model-select', style: { maxWidth: '130px' }, min: 0, max: 600000, step: 500, value: gap, disabled: pending,
                     placeholder: t('setup.msUnit'), title: '两次向同一网站发送之间的最小间隔（毫秒）',
                     onChange: e => setSendGapMs(Math.min(600000, Math.max(0, Math.round(Number(e.target.value) || 0)))) }),
@@ -2986,11 +3020,11 @@ window.__ModuleLoader__.load({
                   // 避免「改了基准但间隔还是草稿值」这种半保存状态。
                   saveSetting('sendGapMs', Math.min(600000, Math.max(0, Math.round(Number(sendGapMs) || 0))), r2 => {
                     const g = Math.min(600000, Math.max(0, Math.round(Number(r2.sendGapMs) || 0)));
-                    setSendGapMs(g); setSendGapSaved(g); setSendGapNotice('已保存。下一次发送起生效。');
+                    setSendGapMs(g); setSendGapSaved(g); setSendGapNotice(t('setup.savedNextSend'));
                   });
-                }) }, '保存'),
+                }) }, t('common.save')),
               sendGapNotice && h('span', { className: 'hwb-hint' }, sendGapNotice))),
-          h('div', { className: 'hwb-row' }, h('span', { className: 'hwb-row-label' }, '间隔基准'),
+          h('div', { className: 'hwb-row' }, h('span', { className: 'hwb-row-label' }, t('setup.gapBasis')),
             h('div', { className: 'hwb-row-main' },
               // 0.19.31（用户 2026-09-27 原话）：「全局界面发送间隔：答完那一刻起重新数满
               // 间隔。这样的提示行去除」—— 两个分支的说明文案整行删除，只留下拉本身。
@@ -3011,8 +3045,8 @@ window.__ModuleLoader__.load({
         // 生效值；探针能力仍在服务端（POST /__webcode/attach-probe），需要时从 HTTP
         // 直接调。两个形态的差别挪进 title：界面一行读得完，信息不丢。
         !settingsTab && h('div', { className: 'hwb-card' },
-          h('h3', { className: 'hwb-group first' }, '提示词投递'),
-          h('div', { className: 'hwb-row' }, h('span', { className: 'hwb-row-label' }, '投递形态'),
+          h('h3', { className: 'hwb-group first' }, t('setup.promptDelivery')),
+          h('div', { className: 'hwb-row' }, h('span', { className: 'hwb-row-label' }, t('setup.transport')),
             h('div', { className: 'hwb-row-main' },
               h('label', { className: 'hwb-consent', key: 'pt-attach', title: '超过阈值的正文改为附件上传；任何一步失败都自动回落纯文本' },
                 h('input', {
@@ -3031,9 +3065,9 @@ window.__ModuleLoader__.load({
                 onClick: () => saveSetting('promptTransport', promptTransport, r => {
                   const v = r.promptTransport === 'inline' ? 'inline' : 'attach';
                   setPromptTransport(v); setPromptTransportSaved(v);
-                  setPromptTransportNotice('已保存。下一轮起生效。');
+                  setPromptTransportNotice(t('setup.savedNextTurn'));
                 }),
-              }, '保存'),
+              }, t('common.save')),
               promptTransportNotice && h('span', { className: 'hwb-hint' }, promptTransportNotice))),
           h('p', { className: 'hwb-hint indent' }, '当前生效：' + (attachStatus?.transportLine || '读数加载中…'))),
 
@@ -3058,7 +3092,7 @@ window.__ModuleLoader__.load({
         // doc/security-review.md 与 doc/settings-copy.md 的对应条目。
 
         !settingsTab && h('div', { className: 'hwb-card' },
-          h('h3', { className: 'hwb-group first' }, '速度与等待'),
+          h('h3', { className: 'hwb-group first' }, t('setup.speedAndWait')),
           // 0.15.10 曾以「重复」为由删掉这里的等待统计。0.16.39 加回来的是**不同**
           // 一块：两本账并排的只读总览（本会话 / 历史累计）+ 平均每次 + 限流重试，
           // 这些数在药丸点开的小面板里放不下。数据仍走同一个 /wait-stats 端点、

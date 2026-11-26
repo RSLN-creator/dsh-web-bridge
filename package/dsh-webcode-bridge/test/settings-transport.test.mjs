@@ -520,12 +520,19 @@ test('⑧ 附件探针与「最近一次实际投递」不得出现在用户界�
 
   // ② 原生设置面板的「提示词投递」卡区段：可见文案（去掉注释行）里不得出现。
   const client = fs.readFileSync(path.join(LIB, 'client.cjs'), 'utf8');
-  const start = client.indexOf("'提示词投递'");
+  // 0.22.5（F4）：卡名已迁到 `t('setup.promptDelivery')`，源码里不再有中文字面量。
+  // 锚点改成「键或字面量任一」——两种形态都算，既兼容迁移后的实现，
+  // 也不会在有人回退成字面量时静默失去分区。
+  const start = Math.max(
+    client.indexOf("t('setup.promptDelivery')"),
+    client.indexOf("'提示词投递'"),
+  );
   assert.ok(start > 0, '找不到「提示词投递」卡 —— 本测试的分区锚点失效，先修解析');
-  // 下一个锚点（0.19.59）：原来是「连接」卡，该卡已按用户要求整块删除，
-  // 因此改用紧跟在投递卡之后的「速度与等待」——锚点必须真的存在，否则本用例的
-  // 分区会静默变成「从投递卡到文件末尾」，那会让下面的反向断言失去意义。
-  const end = client.indexOf("'速度与等待'", start);
+  // 下一个锚点：0.19.59 起「连接」卡整块删除，改用紧跟其后的「速度与等待」。
+  const end = Math.max(
+    client.indexOf("t('setup.speedAndWait')", start),
+    client.indexOf("'速度与等待'", start),
+  );
   assert.ok(end > start, '找不到「速度与等待」卡（提示词投递卡的下一个锚点），先修解析');
   const card = client.slice(start, end);
   const visible = card.split('\n').filter((l) => !/^\s*(\/\/|\*|\/\*)/.test(l)).join('\n');
