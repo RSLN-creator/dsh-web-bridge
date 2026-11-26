@@ -27,7 +27,7 @@ import { findDegenerateRepeat } from './repeat-detect.js';
 import { idleWindowDecision } from './idle-window.js';
 import { createDeliveryTrace, compareStages } from './delivery-trace.js';
 import { createWebControl, buildSessionEvents, mainLineOf, thinkModeOf, siteModeOf, searchModeOf } from './web-control.js';
-import { serializeFirstTurn, serializeDelta, serializePlainTurn, serializePlainDelta, parseAgentReply, findProtocolStart, stripProtocolText, stripProtocolRegions, proseSafeEnd, readCallAt, partialProtocolAt, unresolvedCallFenceAt, closingFenceAfter, headlessCallTailAt, coerceArguments, fillMissingRequired, trainNoteFor, normalizeOfficialToolCalls, normCallArgs, inferToolNameFromArgs, recoverUnparsedCalls, callsLostFromParse, officialToolCallSpecimen, officialCallExampleFor, buildPreset, reconnectNote, configureTransportShapes } from './agent-preset.js';
+import { serializeFirstTurn, serializeDelta, serializePlainTurn, serializePlainDelta, parseAgentReply, findProtocolStart, stripProtocolText, stripProtocolRegions, proseSafeEnd, readCallAt, partialProtocolAt, unresolvedCallFenceAt, closingFenceAfter, headlessCallTailAt, coerceArguments, fillMissingRequired, trainNoteFor, normalizeOfficialToolCalls, normCallArgs, inferToolNameFromArgs, recoverUnparsedCalls, callsLostFromParse, officialToolCallSpecimen, officialCallExampleFor, buildPreset, reconnectNote, configureTransportShapes, configureSkillCatalogDefaults } from './agent-preset.js';
 // 只用 `teachFor`（1146 的续跑重申、3290 的首轮落盘）——那两处是**真调用**，
 // 即计划 Task 1.4 所说的「教学提示按 teachShape 选支」。
 // `transportShapeForSite` 曾一并 import 但全文件零调用（第三轮自审发现），已移除；
@@ -786,6 +786,12 @@ export function apply(ctx, config = {}) {
     const st = getSite(siteId);
     const v = st && st.transport;
     return v === 'native' || v === 'codeblock' || v === 'label' ? v : null;
+  });
+  // 0.22.5（F3）：技能目录默认档同样来自站点声明（另一个维度：上下文预算）。
+  configureSkillCatalogDefaults((siteId) => {
+    const st = getSite(siteId);
+    const v = st && st.skillCatalog;
+    return v === 'slim' || v === 'full' ? v : null;
   });
   // Stable fingerprint surfaced in /__webcode/status so a packed installation
   // can be compared with the workspace build without restarting the GUI here.

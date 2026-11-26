@@ -510,6 +510,13 @@ export function transportShapeOf(siteId) {
  *  call/result protocol. Mirrors webcode's prompt_zh.md structure. */
 export function buildPreset(options = {}) {
   const parts = [];
+  // 0.22.5（F3）：本函数里所有「站点差异」的唯一判据。
+  //
+  // 取值由站点声明决定（`transportShapeOf`）：'native'（DeepSeek 官方模板）/
+  // 'codeblock'（只认 json 代码块）/ 'label'（标签形状，默认）。
+  // 三处原本各写一遍 `siteId === …` 的地方现在都读这一个变量——新增站点只需在
+  // 站点声明里加 `transport`，不必回来改协议层。
+  const shape = transportShapeOf(options.siteId);
   const system = typeof options.system === 'string' && options.system.trim() ? options.system.trim() : '';
   if (system) parts.push('[系统指令]\n' + system);
   const extraPrompt = typeof options.extraPrompt === 'string' && options.extraPrompt.trim() ? options.extraPrompt.trim() : '';
@@ -546,18 +553,26 @@ export function buildPreset(options = {}) {
       ...lines,
       '',
       '# 工具调用格式',
-      // glm 站点只教代码块形状：该网页对正文调用标签有原生执行器（只认
-      // search/open/click/find），标签形状会被抢走执行并回灌 unknown tool call
-      // （2026-09-13 真机会话 cacaba8c/ab4c6dc8：模型反复重试标签形状全部阵亡，
-      // 唯一存活的调用是代码块裸 JSON）。其它站点维持既有双形状不动。
-      ...(options.siteId === 'glm' ? [
+      // ## 0.22.5（F3）：教学形状同样按**站点声明**分派，不再写 siteId 判断
+      //
+      // 这三条分支（纯代码块 / 官方模板 / 双形状）与 `transportNoteFor()` 是**同一套
+      // 语义**——都是「这个站点认哪种形状」。此前各写一遍，于是「新增一个站点」要在
+      // 两处都记得改。现在统一由 `shape` 决定（值域与 `transportShapeOf` 相同）。
+      //
+      // 教学正文措辞**逐字未改**，只换分支条件的来源：行为零位移是迁移的硬前提。
+      //
+      // codeblock 那一支的由来（原文保留）：该系网页对正文调用标签有原生执行器
+      // （只认 search/open/click/find），标签形状会被抢走执行并回灌 unknown tool call
+      //（2026-09-13 真机会话 cacaba8c/ab4c6dc8：模型反复重试标签形状全部阵亡，
+      // 唯一存活的调用是代码块裸 JSON）。
+      ...(shape === 'codeblock' ? [
         '需要调用工具时，只用下面这一种格式输出：',
         '格式（```json 代码块，唯一可用）：',
         '```json',
         '{"mcp_action": "call", "name": "工具名", "purpose": "执行此操作的简要原因", "arguments": {"参数名": "值"}}',
         '```',
         '警告：不要使用 <tool_call>…</tool_call> 或任何 XML/标签包裹调用——本网页会把这类标签当成它自己的内置工具抢走执行并报 unknown tool call，调用会静默丢失；只有 ```json 代码块能到达本地工具网关。',
-      ] : options.siteId === 'deepseek' ? [
+      ] : shape === 'native' ? [
         // 0.16.18：教**官方训练模板**（`<｜tool▁calls▁begin｜>` 家族，逐字依据见
         // 常量区 OFFICIAL_BAR 注释）。0.16.2 教的 DSML 是网页端自带格式、官方仓库
         // 零命中，模型对它无训练先验 → 长跑必然持续漂移（夹具 15–20 + run-8 四形状
@@ -591,9 +606,9 @@ export function buildPreset(options = {}) {
       // （与教学目标相反的形状）的风险不值得留着。
       //
       // **默认路径零位移**：这一句在 ZERO_DRIFT_BASELINE 里逐字存在
-      //（test/prompt-variants.test.mjs），因此只对 deepseek 换词，其余站点
-      //（含 default/glm）**逐字不动**。
-      options.siteId === 'deepseek'
+      //（test/prompt-variants.test.mjs），因此只对 native 换词，其余站点
+      //（含 default/codeblock）**逐字不动**。
+      shape === 'native'
         ? '一次回复可以包含多个工具调用，会按顺序执行；有依赖的调用请分多轮等待结果。'
         : '一次回复可以包含多个工具调用代码块，会按顺序执行；有依赖的调用请分多轮等待结果。',
       // 多调用并行教学（0.19.95 起**全站生效**）：真机症状是「一条回复只发一个调用」——
@@ -685,8 +700,47 @@ const DEFAULT_SKILL_KEEP = Object.freeze(['gsd-code-review']);
 const DEFAULT_SKILL_DESC_CHARS = 120;
 
 /**
+ * 站点的**技能目录裁剪默认档**（`skillCatalog: 'slim' | 'full'`）。
+ *
+ * 与 `transportShapeOf` 同一套注入机制（协议层不能 import 站点表），但**是两个独立
+ * 维度**：`transport` 说「认哪种调用形状」，这里说「上下文预算该不该裁技能目录」。
+ *
+ * 未注入时用内置兜底表（与站点声明逐项相等，有护栏）。未声明 ⇒ `'full'`，
+ * 与改前「除 deepseek 外都是 full」逐字相同。
+ *
+ * @type {((siteId: string) => (string|null))|null}
+ */
+let skillCatalogLookup = null;
+
+/**
+ * 注入站点「技能目录默认档」的查询函数（由 `index.js` 在 apply 时调用一次）。
+ *
+ * @param {(siteId: string) => (string|null)} fn
+ */
+export function configureSkillCatalogDefaults(fn) {
+  skillCatalogLookup = typeof fn === 'function' ? fn : null;
+}
+
+/**
+ * 读站点的技能目录默认档。
+ *
+ * @param {string} [siteId]
+ * @returns {'slim'|'full'}
+ */
+export function skillCatalogSiteDefault(siteId) {
+  if (skillCatalogLookup && siteId) {
+    try {
+      const v = skillCatalogLookup(String(siteId));
+      if (v === 'slim' || v === 'full') return v;
+    } catch { /* 注入实现抛错时按内置表，绝不让预算选择失败 */ }
+  }
+  // 内置兜底：只有 deepseek 走 slim（改前语义逐字相同）。
+  return String(siteId || '') === 'deepseek' ? 'slim' : 'full';
+}
+
+/**
  * 把 `options.skillCatalog` 归一成执行计划。
- * 取值：`'auto'`（默认；deepseek ⇒ slim，其余 ⇒ full）| `'slim'` | `'off'` | `'full'`，
+ * 取值：`'auto'`（默认；站点声明的默认档，未声明 ⇒ full）| `'slim'` | `'off'` | `'full'`，
  * 或对象 `{ mode, dropPrefixes, keep, maxDescChars }`。
  */
 export function skillCatalogPlan(options = {}) {
@@ -694,7 +748,19 @@ export function skillCatalogPlan(options = {}) {
   const obj = raw && typeof raw === 'object' ? raw : {};
   const literal = typeof raw === 'string' ? raw : obj.mode;
   const mode = literal === 'off' || literal === 'slim' || literal === 'full' ? literal : 'auto';
-  const resolved = mode === 'auto' ? (options.siteId === 'deepseek' ? 'slim' : 'full') : mode;
+  // 0.22.5（F3）：`auto` 的落点改为**站点声明**（`skillCatalog: 'slim' | 'full'`），
+  // 不再写 `siteId === 'deepseek'`。
+  //
+  // 为什么这是独立字段而不是复用 `transport`：两者是**不同维度**——`transport` 说
+  // 「这个站点认哪种调用形状」，`skillCatalog` 说「这个站点的上下文预算该不该裁技能
+  // 目录」。硬把它们合成一个字段，就会出现「想调形状却顺手改了预算」的耦合。
+  //
+  // 未声明 ⇒ `'full'`，与改前「除 deepseek 外都是 full」逐字相同。
+  const siteDefault = (() => {
+    const v = skillCatalogSiteDefault(options.siteId);
+    return v === 'slim' || v === 'full' ? v : 'full';
+  })();
+  const resolved = mode === 'auto' ? siteDefault : mode;
   const dropPrefixes = Array.isArray(obj.dropPrefixes) ? obj.dropPrefixes.map(String) : DEFAULT_SKILL_DROP_PREFIXES;
   const keep = new Set(Array.isArray(obj.keep) ? obj.keep.map(String) : DEFAULT_SKILL_KEEP);
   const maxDescChars = Number.isFinite(obj.maxDescChars) && obj.maxDescChars > 0

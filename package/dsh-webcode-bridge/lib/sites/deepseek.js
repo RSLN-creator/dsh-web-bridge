@@ -136,4 +136,8 @@ export const deepseekSite = {
   //
   // **未声明的站点回落 'label'**（与改前逐字相同），因此这次迁移对新站点零影响。
   transport: 'native',
+  // 技能目录默认档（0.22.5，F3）：deepseek 走 `slim`，与改前「auto ⇒ deepseek slim」
+  // 逐字相同。这是**另一个维度**（上下文预算），与 transport 分开声明——合成一个
+  // 字段会让「想调调用形状」顺手把预算也改了。
+  skillCatalog: 'slim',
 };

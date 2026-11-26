@@ -90,3 +90,34 @@ test('★ 0.22.5 内置兜底表与站点声明逐项相等（两处口径不许
     configureTransportShapes(null);   // 复原，避免影响同进程里的其它用例
   }
 });
+
+test('★ 0.22.5 F3 完成判据：协议层（agent-preset.js）的站点硬分支归零', () => {
+  // ROADMAP §6.3 的退出条件写的是「providers.js 里 siteId === 硬分支归零」。
+  // 实际迁移中发现真正该归零的是**协议层**（agent-preset.js）——那才是「教什么」
+  // 与「站点知识」分家的地方。providers.js 早就没有这类分支了。
+  //
+  // 本仓还有三处站点判断，**刻意保留**，各有理由（不要顺手删）：
+  //   · client.cjs 的排序（deepseek 排第一）——那是**展示顺序**，不是协议；
+  //     而且它读的是 status 行的 siteId，属于纯前端排序；
+  //   · index.js 的 `isDefaultSlot`——那是**测试注入契约**（`driverFor('deepseek')`
+  //     必须仍返回注入的 driver），见 CODE-STRUCTURE.md 的明确记载。
+  return import('node:fs').then(({ readFileSync }) => {
+    const src = readFileSync(new URL('../lib/agent-preset.js', import.meta.url), 'utf8');
+    const code = src.replace(/\/\*[\s\S]*?\*\//g, '').replace(/\/\/[^\n]*/g, '');
+    const hits = [...code.matchAll(/siteId === '[^']+'/g)].map((m) => m[0]);
+    assert.deepEqual(hits, [], 'agent-preset.js 不许再有站点硬分支（协议层必须只认声明）');
+  });
+});
+
+test('★ 0.22.5 F3：技能目录默认档也是声明（与 transport 分开的两个维度）', () => {
+  return import('../lib/agent-preset.js').then(({ skillCatalogSiteDefault, skillCatalogPlan }) => {
+    // 未注入时走内置兜底：只有 deepseek 是 slim（与改前逐字相同）。
+    assert.equal(skillCatalogSiteDefault('deepseek'), 'slim');
+    for (const s of ['glm', 'zai', 'kimi', 'qwen']) assert.equal(skillCatalogSiteDefault(s), 'full');
+    // auto 的落点跟随站点；显式传值仍然优先（不许被声明覆盖）。
+    assert.equal(skillCatalogPlan({ siteId: 'deepseek' }).mode, 'slim');
+    assert.equal(skillCatalogPlan({ siteId: 'glm' }).mode, 'full');
+    assert.equal(skillCatalogPlan({ siteId: 'deepseek', skillCatalog: 'full' }).mode, 'full',
+      '显式传值必须优先于站点声明的默认档');
+  });
+});
