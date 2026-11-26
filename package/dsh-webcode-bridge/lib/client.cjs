@@ -219,6 +219,19 @@ window.__ModuleLoader__.load({
       'wait.noCalls': ['尚无调用记录（完成一次生成后此处显示实测速度）', 'No calls yet (measured speed appears after one generation)'],
       'wait.firstCall': ['首次网页调用完成后显示实测数据', 'Measured data appears after the first web call'],
       'wait.noneShort': ['暂无记录', 'No records'],
+      'tools.onTitle': ["本地工具调用已开启：网页模型可提议调用本机工具，执行与逐次审批仍由 DSH 完成。选择「关闭」回到纯网页会话（下一次发送起生效）", "Local tool calling is on: the web model may propose calls to your machine's tools; execution and per-call approval still go through DSH. Choose Off to return to a pure web session (takes effect on the next send)."],
+      'tools.labelShort': ["本地工具", "Local tools"],
+      'tools.confirmBody': ["开启后，桥会在网页会话的首条消息里注入本地工具调用教学：网页模型将能提议调用你本机的工具（真正的执行与逐次审批仍由 DSH 的权限系统完成）；注入内容对站点可见，被站点识别为自动化的面会变宽。", "When on, the bridge injects local tool-calling instructions into the first message of the web conversation: the web model may propose calls to tools on your machine (execution and per-call approval still go through DSH's permission system); the injected text is visible to the site, widening the surface for being flagged as automation."],
+      'prompt.templateFail': ["模板加载失败：", "Failed to load the template: "],
+      'common.loading': ["加载中…", "Loading…"],
+      'prompt.inUse': ["实际使用：", "In use: "],
+      'prompt.firstFail': ["首轮提示词加载失败：", "Failed to load the first-turn prompt: "],
+      'prompt.toolPlaceholder': ["当前工具清单是占位示例——发送第一条消息后换成该会话的真实清单。", "The tool list shown is a placeholder — it becomes this session's real list after the first message is sent."],
+      'prompt.sessionTools': ["本会话工具：", "Tools in this session: "],
+      'models.aliasSuffix': [" · 兼容别名", " · compatible alias"],
+      'detect.failed': ["检测失败：", "Detection failed: "],
+      'detect.in': ["检测完成：已检测到登录态", "Detection done: signed-in state found"],
+      'detect.out': ["检测完成：仍未登录（请在独立窗口完成登录后再检测）", "Detection done: still signed out (sign in via the separate window, then detect again)"],
       'tools.dialogLead': ['开启后，桥会在网页会话的首条消息里注入本地工具调用教学（提示词注入）：网页模型将能够', 'When on, the bridge injects local tool-calling instructions into the first message of the web conversation (prompt injection): the web model will be able to'],
       'tools.propose': ['提议', 'propose'],
       'tools.dialogLeadTail': ['调用你本机的工具——真正的执行与逐次审批仍由 DSH 的权限系统完成。', 'calls to tools on your machine — the actual execution and per-call approval still go through DSH\'s permission system.'],
@@ -1201,7 +1214,7 @@ window.__ModuleLoader__.load({
         'aria-expanded': open,
         'aria-label': t('tools.label') + '：' + label,
         title: on === null ? t('tools.readingTitle')
-          : on ? '本地工具调用已开启：网页模型可提议调用本机工具，执行与逐次审批仍由 DSH 完成。选择「关闭」回到纯网页会话（下一次发送起生效）'
+          : on ? t('tools.onTitle')
             : t('tools.offTitle'),
         disabled: pending || on === null,
         onClick: () => {
@@ -1211,7 +1224,7 @@ window.__ModuleLoader__.load({
         },
       },
         h('span', { className: 'hwb-modetrigger-icon', 'aria-hidden': true }, h(IconToolsSwitch, { size: 14 })),
-        h('span', { className: 'hwb-modetrigger-label' }, '本地工具 · ' + label),
+        h('span', { className: 'hwb-modetrigger-label' }, t('tools.labelShort') + ' · ' + label),
         h('span', { className: 'hwb-modechevron' + (open ? ' open' : ''), 'aria-hidden': true }, h(IconChevronDown, { size: 14 })));
       return h('span', { className: 'hwb-modewrap' },
         canMenu ? h(Menu, {
@@ -1229,7 +1242,7 @@ window.__ModuleLoader__.load({
         confirming && RiskConfirmation ? h(RiskConfirmation, {
           open: true,
           title: t('tools.confirmTitle'),
-          description: '开启后，桥会在网页会话的首条消息里注入本地工具调用教学：网页模型将能提议调用你本机的工具（真正的执行与逐次审批仍由 DSH 的权限系统完成）；注入内容对站点可见，被站点识别为自动化的面会变宽。',
+          description: t('tools.confirmBody'),
           acknowledgeLabel: t('search.ack'),
           cancelLabel: t('common.cancel'),
           closeLabel: t('common.close'),
@@ -1381,11 +1394,11 @@ window.__ModuleLoader__.load({
         // `.hwb-site-prompt` 同一档），不靠相邻元素 margin 的巧合。
         h('details', { className: 'hwb-site-prompt-details' },
           h('summary', null, t('sitePrompt.viewTemplate')),
-          error ? h('p', { role: 'alert', className: 'hwb-hint' }, '模板加载失败：' + error)
-            : (!row ? h('p', { className: 'hwb-hint' }, '加载中…')
+          error ? h('p', { role: 'alert', className: 'hwb-hint' }, t('prompt.templateFail') + error)
+            : (!row ? h('p', { className: 'hwb-hint' }, t('common.loading'))
               : h('div', { className: 'hwb-site-prompt-frames' },
                 h('div', { className: 'hwb-prompt-frame' },
-                  h('p', { className: 'hwb-hint' }, '实际使用：' + ((variant && variant.label) || row.variantId)),
+                  h('p', { className: 'hwb-hint' }, t('prompt.inUse') + ((variant && variant.label) || row.variantId)),
                   h('pre', null, row.text)),
                 variant && h('div', { className: 'hwb-prompt-frame' },
                   h('p', { className: 'hwb-hint' }, t('sitePrompt.retrain')),
@@ -1420,19 +1433,19 @@ window.__ModuleLoader__.load({
         const code = data?.code;
         put(codes[code] || ('打开失败：' + (r.error || code || '未知原因')));
       }
-      if (error) return h('p', { role: 'alert', className: 'hwb-hint' }, '首轮提示词加载失败：' + error);
+      if (error) return h('p', { role: 'alert', className: 'hwb-hint' }, t('prompt.firstFail') + error);
       if (!data) return h('p', { className: 'hwb-hint' }, t('prompt.loadingFirst'))
       const rows = data.sites || [];
       const variantById = new Map((data.variants || []).map(v => [v.id, v]));
       return h('div', { className: 'hwb-import' },
         data.toolsSource === 'placeholder'
-          ? h('p', { className: 'hwb-hint' }, '当前工具清单是占位示例——发送第一条消息后换成该会话的真实清单。')
+          ? h('p', { className: 'hwb-hint' }, t('prompt.toolPlaceholder'))
           : null,
         rows.map(row => h('div', { key: row.siteId, className: 'hwb-site-prompt' },
           h('div', { className: 'hwb-site-prompt-head' },
             h('span', { className: 'hwb-site-prompt-name' }, row.siteName),
             h('span', { className: 'hwb-site-prompt-variant' },
-              '实际使用：' + ((variantById.get(row.variantId) || {}).label || row.variantId))),
+              t('prompt.inUse') + ((variantById.get(row.variantId) || {}).label || row.variantId))),
           // 路径与「查看」同一行：路径可伸缩、按钮固定宽且不换行。
           // 间隔由 `.hwb-site-prompt-pathrow` 的 gap 给（8px），按钮高度走
           // `.hwb-row-actions button` 那套 28px 小刻度，与账户行按钮同一档。
@@ -1445,7 +1458,7 @@ window.__ModuleLoader__.load({
             }, t('common.view'))),
           noticeBySite[row.siteId] && h('p', { className: 'hwb-hint' }, noticeBySite[row.siteId]))),
         data.active?.tools?.length
-          ? h('p', { className: 'hwb-hint' }, '本会话工具：' + data.active.tools.join(', '))
+          ? h('p', { className: 'hwb-hint' }, t('prompt.sessionTools') + data.active.tools.join(', '))
           : null);
     }
 
@@ -1529,7 +1542,7 @@ window.__ModuleLoader__.load({
       const emptyOption = placeholder ? h('option', { key: '__follow', value: '' }, placeholder) : null;
       return h('select', { className: 'hwb-model-select', value: value || '', disabled, onChange: e => onChange(e.target.value) },
         emptyOption,
-        aliasHit ? h('option', { key: aliasHit.id, value: aliasHit.id }, aliasHit.name + ' · 兼容别名') : null,
+        aliasHit ? h('option', { key: aliasHit.id, value: aliasHit.id }, aliasHit.name + t('models.aliasSuffix')) : null,
         [...groups.entries()].map(([sid, list]) => h('optgroup', { key: sid, label: siteName(sid) },
           // 0.14.0 起 m.name 自带站点短键（`z.ai/glm-5.3`），这里不再重复拼
           // siteName——旧写法会渲染成「Z.ai (GLM 海外版) · z.ai/glm-5.3」。
@@ -1725,7 +1738,7 @@ window.__ModuleLoader__.load({
         // 在独立窗口里登录完后点这里立即确认结果（connect 幂等且轻量）。
         setBusySite(sid); setResult(sid, null);
         const r = await apiSoft('verify-login', { ...siteSlot(sid) }, 90000);
-        if (!r.ok) setResult(sid, { ok: false, text: '检测失败：' + r.error });
+        if (!r.ok) setResult(sid, { ok: false, text: t('detect.failed') + r.error });
         else {
           const d = r.data;
           // 三态：true / false / null。null 表示「该站点尚未打开过」——那是一个
@@ -1733,8 +1746,8 @@ window.__ModuleLoader__.load({
           setResult(sid, {
             ok: d.loggedIn !== false,
             tone: d.loggedIn === null ? 'idle' : null,
-            text: d.loggedIn === true ? '检测完成：已检测到登录态'
-              : d.loggedIn === false ? '检测完成：仍未登录（请在独立窗口完成登录后再检测）'
+            text: d.loggedIn === true ? t('detect.in')
+              : d.loggedIn === false ? t('detect.out')
                 : '检测完成：待检查（该站点尚未打开过——点「独立窗口」打开一次后再检测）',
           });
         }
