@@ -219,6 +219,23 @@ window.__ModuleLoader__.load({
       'wait.noCalls': ['尚无调用记录（完成一次生成后此处显示实测速度）', 'No calls yet (measured speed appears after one generation)'],
       'wait.firstCall': ['首次网页调用完成后显示实测数据', 'Measured data appears after the first web call'],
       'wait.noneShort': ['暂无记录', 'No records'],
+      'sub.sessionSection': ["会话与子代理", "Sessions and subagents"],
+      'sub.webSession': ["子代理网页会话", "Subagent web session"],
+      'sub.own': ["独立（推荐）：每个子代理一个新对话", "Separate (recommended): one new conversation per subagent"],
+      'sub.share': ["共用：与主会话同一对话", "Shared: the same conversation as the main session"],
+      'sub.site': ["子代理站点", "Subagent site"],
+      'sub.followMain': ["跟随主线站点（默认）", "Follow the main-line site (default)"],
+      'sub.mainToSub': ["把子代理站点设为主线默认模型的站点", "Make the main-line default model's site the subagent site"],
+      'sub.subToMain': ["把主线默认模型设为子代理站点的模型", "Make the subagent site's model the main-line default"],
+      'sub.account': ["子代理账户", "Subagent account"],
+      'sub.followMainNote': ["跟随主线站点：与主线共用账户，无需单独登录。", "Following the main-line site: shares its account, no separate sign-in needed."],
+      'sub.isolation': ["会话隔离", "Session isolation"],
+      'sub.slotSuffix': [" 个网页会话槽", " web session slots"],
+      'prompt.globalSection': ["全局指令", "Global instructions"],
+      'prompt.globalNote': ["追加一段 [全局指令] 注入每个新网页会话的首条消息。", "Appends a [global instruction] block to the first message of every new web conversation."],
+      'prompt.firstReadonly': ["首轮提示词（只读）", "First-turn prompt (read-only)"],
+      'prompt.firstReadonlyNote': ["只读：模板按本会话工具清单生成；可编辑的是全局指令与各站点自己的那一段。", "Read-only: the template is generated from this session's tool list; the editable parts are the global instruction and each site's own section."],
+      'relay.lastError': ["最近错误: ", "Last error: "],
       'tools.rowLabel': ["工具调用", "Tool calling"],
       'tools.onHint': ["已开启：点击关闭，回到纯网页会话（下一次发送起生效）", "On: click to turn off and return to a pure web session (takes effect on the next send)"],
       'tools.offHint': ["已关闭（默认）：点击开启本地工具调用——会先弹出确认", "Off (default): click to enable local tool calling — a confirmation appears first"],
@@ -3136,46 +3153,46 @@ window.__ModuleLoader__.load({
               : '')),
 
         !settingsTab && h('div', { className: 'hwb-card' },
-          h('h3', { className: 'hwb-group first' }, '会话与子代理'),
-          h('div', { className: 'hwb-row' }, h('span', { className: 'hwb-row-label' }, '子代理网页会话'),
+          h('h3', { className: 'hwb-group first' }, t('sub.sessionSection')),
+          h('div', { className: 'hwb-row' }, h('span', { className: 'hwb-row-label' }, t('sub.webSession')),
             h('div', { className: 'hwb-row-main' },
               h('select', { className: 'hwb-model-select', value: subAgentMode, disabled: pending, onChange: e => setSubAgentMode(e.target.value) },
-                h('option', { value: 'own' }, '独立（推荐）：每个子代理一个新对话'),
-                h('option', { value: 'share' }, '共用：与主会话同一对话')),
+                h('option', { value: 'own' }, t('sub.own')),
+                h('option', { value: 'share' }, t('sub.share'))),
               h('button', { disabled: pending || subAgentMode === subAgentSaved, onClick: () => saveSetting('subAgentMode', subAgentMode, r => { const v = r.subAgentMode === 'share' ? 'share' : 'own'; setSubAgentMode(v); setSubAgentSaved(v); setSubAgentNotice('已保存。对之后新开的子代理生效。'); }) }, '保存'),
               subAgentNotice && h('span', { className: 'hwb-hint' }, subAgentNotice))),
-          h('div', { className: 'hwb-row' }, h('span', { className: 'hwb-row-label' }, '子代理站点'),
+          h('div', { className: 'hwb-row' }, h('span', { className: 'hwb-row-label' }, t('sub.site')),
             h('div', { className: 'hwb-row-main' },
               h('select', { className: 'hwb-model-select', value: subAgentSite, disabled: pending || !models,
                 onChange: e => setSubAgentSite(e.target.value) },
-                h('option', { value: 'follow' }, '跟随主线站点（默认）'),
+                h('option', { value: 'follow' }, t('sub.followMain')),
                 ...(models ? [...new Set(models.map(m => String(m.id).split(':')[0]))].filter(s => s && s !== 'follow')
                   .map(s => h('option', { value: s }, s)) : [])),
               h('button', { disabled: pending || subAgentSite === subAgentSiteSaved,
                 onClick: () => saveSetting('subAgentSite', subAgentSite, r => { const v = r.subAgentSite && r.subAgentSite !== 'follow' ? String(r.subAgentSite) : 'follow'; setSubAgentSite(v); setSubAgentSiteSaved(v); setSubAgentNotice('已保存。对之后新开的子代理生效。'); }) }, '保存'),
-              h('button', { disabled: pending || !models || !defaultModel, title: '把子代理站点设为主线默认模型的站点',
+              h('button', { disabled: pending || !models || !defaultModel, title: t('sub.mainToSub'),
                 onClick: () => { const site = String(defaultModel).split(':')[0]; if (site) { setSubAgentSite(site); setSubAgentNotice('已选 ' + site + '，请点「保存」生效。'); } } }, '主线→子代理'),
-              h('button', { disabled: pending || subAgentSite === 'follow', title: '把主线默认模型设为子代理站点的模型',
+              h('button', { disabled: pending || subAgentSite === 'follow', title: t('sub.subToMain'),
                 onClick: () => { const hit = models && models.find(m => String(m.id) === subAgentSite + ':auto'); if (hit) { saveSetting('defaultModel', hit.id, () => { setDefaultModel(hit.id); setModelSaved(hit.id); setSubAgentNotice('主线默认模型已设为 ' + hit.id + '。'); }); } } }, '子代理→主线'))),
-          h('div', { className: 'hwb-row' }, h('span', { className: 'hwb-row-label' }, '子代理账户'),
+          h('div', { className: 'hwb-row' }, h('span', { className: 'hwb-row-label' }, t('sub.account')),
             h('div', { className: 'hwb-row-main' },
               subAgentSite !== 'follow'
                 ? h(SiteAccounts, { sites, onRefresh: refresh, onlySiteId: subAgentSite, subHint: true })
-                : h('span', { className: 'hwb-hint' }, '跟随主线站点：与主线共用账户，无需单独登录。'))),
+                : h('span', { className: 'hwb-hint' }, t('sub.followMainNote')))),
           // 会话隔离（0.16.38）：原文三段把「网页会话槽怎么分」「同站点共享登录」「按钮
           // 只同步站点选择」混在一起，读者要自己拼。压成一句可核对的读数；完整解释
           // 在 doc/settings-copy.md。
-          h('div', { className: 'hwb-row' }, h('span', { className: 'hwb-row-label' }, '会话隔离'),
+          h('div', { className: 'hwb-row' }, h('span', { className: 'hwb-row-label' }, t('sub.isolation')),
             h('div', { className: 'hwb-row-main' }, h('span', { className: 'hwb-hint' },
-              (driver?.conversationCount ?? 0) + ' 个网页会话槽')))),
+              (driver?.conversationCount ?? 0) + t('sub.slotSuffix'))))),
 
         // ---- 全局页：全局指令（0.16.38）-------------------------------------
         //
         // 站点页只编辑**该站点**那一段；这里编辑的是注入每个新网页会话的公共段。
         // 两块分开之后，「每行一个网站 + 每个网站只能改自己的」才在界面上成立。
         !settingsTab && h('div', { className: 'hwb-card' },
-          h('h3', { className: 'hwb-group first' }, '全局指令'),
-          h('p', { className: 'hwb-hint' }, '追加一段 [全局指令] 注入每个新网页会话的首条消息。'),
+          h('h3', { className: 'hwb-group first' }, t('prompt.globalSection')),
+          h('p', { className: 'hwb-hint' }, t('prompt.globalNote')),
           h(GlobalPrompt, { onRevision: applyRevision })),
 
         // ---- 全局页：首轮提示词模板总览（0.16.38）---------------------------
@@ -3184,10 +3201,10 @@ window.__ModuleLoader__.load({
         // 站点 + 它实际使用的协议 + 该站点的提示词文件路径。要看某个站点此刻真的
         // 在教什么，展开对应站点页的只读模板即可（那是唯一正本）。
         !settingsTab && h('div', { className: 'hwb-card' },
-          h('h3', { className: 'hwb-group first' }, '首轮提示词（只读）'),
-          h('p', { className: 'hwb-hint' }, '只读：模板按本会话工具清单生成；可编辑的是全局指令与各站点自己的那一段。'),
+          h('h3', { className: 'hwb-group first' }, t('prompt.firstReadonly')),
+          h('p', { className: 'hwb-hint' }, t('prompt.firstReadonlyNote')),
           h(PromptSection, { revision: settingsRevision })),
-        relay?.lastError ? h('p', { role: 'alert', className: 'hwb-hint' }, '最近错误: ' + relay.lastError) : null,
+        relay?.lastError ? h('p', { role: 'alert', className: 'hwb-hint' }, t('relay.lastError') + relay.lastError) : null,
         error && h('p', { role: 'alert' }, error));
     }
 
