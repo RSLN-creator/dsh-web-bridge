@@ -410,7 +410,28 @@ function deepseekTransport(tools) {
 }
 
 /**
+ * 站点声明的传输形态 → 教学文本。**这是 `transport` 声明的唯一消费者**。
+ *
+ * @param {'native'|'codeblock'|'label'} [transport] 站点声明；缺省按 'label'
+ * @param {Array} tools
+ * @returns {string}
+ */
+function transportNoteByShape(transport, tools) {
+  if (transport === 'codeblock') return GLM_TRANSPORT + presentTransportNote(tools);
+  if (transport === 'native') return deepseekTransport(tools) + presentTransportNote(tools);
+  return LABEL_TRANSPORT + presentTransportNote(tools);
+}
+
+/**
  * 该站点的传输协议段（含 present 提醒）。无工具时返回空串。
+ *
+ * ## 0.22.5（F3）：从「按 siteId 分支」改为「按站点声明」
+ *
+ * 改前是两条写死的 if（`siteId === 'glm'` / `'deepseek'`）。那是「站点知识分家」
+ * 的典型：声明在 `lib/sites/`，行为在这里。ROADMAP §6.3 的退出条件就是这类分支归零。
+ *
+ * 现在：形态由站点自己声明（`capabilities.transport`），本函数只做**文本选择**。
+ * 未声明 ⇒ `'label'`，与改前逐字相同（其余 9 站零影响）。
  *
  * @param {string} [siteId] 站点 id（deepseek / glm / …；未知站点按默认立场）
  * @param {Array}  [tools]  本会话工具清单
@@ -418,9 +439,71 @@ function deepseekTransport(tools) {
  */
 export function transportNoteFor(siteId, tools) {
   if (!Array.isArray(tools) || !tools.length) return '';
-  if (siteId === 'glm') return GLM_TRANSPORT + presentTransportNote(tools);
-  if (siteId === 'deepseek') return deepseekTransport(tools) + presentTransportNote(tools);
-  return LABEL_TRANSPORT + presentTransportNote(tools);
+  return transportNoteByShape(transportShapeOf(siteId), tools);
+}
+
+/**
+ * 站点传输形态的**内置兜底表**（0.22.5，F3）。
+ *
+ * ## 为什么需要它（一条真实回归）
+ *
+ * 第一版让 `transportShapeOf` 在「未注入」时一律回落 `'label'`。实测立刻暴露：
+ * `transportNoteFor('deepseek', tools)` 与 `'glm'` 都退化成标签形状——因为
+ * `configureTransportShapes()` 只在 `apply()` 里注入，而**测试、独立启动、
+ * 浏览器侧 bundle** 都不经过 `apply()`。那不是「与改前逐字相同」，那是把
+ * 两个站点的协议教学生静默改掉（deepseek 从官方模板退成标签、glm 从代码块退成标签）。
+ *
+ * ## 纪律（重要）
+ *
+ * 这张表必须与 `lib/sites/<id>.js` / `providers.js` 的 `transport` 声明**逐项相等**。
+ * 它存在只是因为协议层不能 import 站点表（见 `configureTransportShapes` 的注释），
+ * 不是第二个真相来源。`test/transport-shape.test.mjs` 钉住两边相等。
+ */
+const BUILTIN_TRANSPORT_SHAPES = Object.freeze({
+  deepseek: 'native',
+  glm: 'codeblock',
+  // ⚠ zai / zai-cn **刻意不在这里** —— 它们是 `label`。
+  //
+  // 改前 `transportNoteFor` 只对 `siteId === 'glm'` 特判，z.ai 与 z.ai 中国站一直走
+  // 标签形状（两个不同的网页产品，执行器不同源）。把它「统一」成 codeblock 会让
+  // 声明与路由侧分叉，`teach-parse-closure ①` 当场红——那是护栏该做的事。
+  // 迁移纪律：**先把行为照原样声明下来，再谈改行为**。
+});
+
+/**
+ * 站点的传输形态声明（`lib/sites/<id>.js` 的 `capabilities.transport`）。
+ *
+ * 为什么需要这个薄壳而不是直接 `getSite(siteId)?.capabilities?.transport`：
+ * `agent-preset.js` 是**浏览器侧与宿主侧共用**的纯协议模块，它不 import
+ * `providers.js`（那会把整张站点表拖进协议层，且浏览器 bundle 里没有它）。
+ * 因此由调用方注入：`configureTransportShapes()` 在插件启动时把查询函数接进来。
+ *
+ * 未注入时走 `BUILTIN_TRANSPORT_SHAPES`——它与站点声明逐项相等（有护栏），
+ * 因此「注入了」与「没注入」对同一次调用给出**同一个答案**。
+ *
+ * @type {((siteId: string) => (string|null))|null}
+ */
+let transportShapeLookup = null;
+
+/**
+ * 注入站点传输形态查询函数（由 `index.js` 在 apply 时调用一次）。
+ *
+ * @param {(siteId: string) => (string|null)} fn
+ */
+export function configureTransportShapes(fn) {
+  transportShapeLookup = typeof fn === 'function' ? fn : null;
+}
+
+/** 读站点声明的传输形态；未注入或未声明时用内置表（与站点声明逐项相等）。 */
+export function transportShapeOf(siteId) {
+  if (transportShapeLookup && siteId) {
+    try {
+      const v = transportShapeLookup(String(siteId));
+      if (v === 'native' || v === 'codeblock' || v === 'label') return v;
+    } catch { /* 注入的实现抛错时按内置表，绝不让协议选择失败 */ }
+  }
+  // 内置表优先；表里没有的站点才是 'label'（与改前「其余站点走标签形状」等价）。
+  return BUILTIN_TRANSPORT_SHAPES[String(siteId || '')] || 'label';
 }
 
 /** The agent preset: who the model is, which local tools exist, and the exact

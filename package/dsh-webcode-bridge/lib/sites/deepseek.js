@@ -118,4 +118,22 @@ export const deepseekSite = {
     // 从不执行——它是防御性声明，不是活路径。
     fallbackContext: 1_000_000,
   },
+  // ## 工具调用**传输形态**（0.22.5，F3 站点漂移自愈的第一步）
+  //
+  // 此前这套映射写在 `agent-preset.js:transportNoteFor()` 的 if 链里
+  // （`if (siteId === 'glm') … if (siteId === 'deepseek') …`），于是「哪个站点
+  // 用哪种协议形状」被拆在两处：站点知识在 `sites/`，行为在 preset。
+  // ROADMAP §6.3 的退出条件就是让这类分支归零。
+  //
+  // 三个取值（与 `agent-preset.js` 的三种教学文本一一对应）：
+  //   'native'    —— DeepSeek 官方训练模板（`<｜tool▁calls▁begin｜>` 那一族标记）
+  //   'codeblock' —— GLM 系只认 json 代码块（正文里的标签会被站内执行器抢走）
+  //   'label'     —— 其余站点的 `<tool_call>` 标签形状
+  //
+  // 为什么放在**顶层**而不是 `capabilities` 里：`capabilities` 在本仓库的语义是
+  // 「运行时能力开关」（antiBot / rootPath / fallbackContext 这一类），而这是
+  // **协议声明**，与 `decoder` / `completionPaths` 同级。
+  //
+  // **未声明的站点回落 'label'**（与改前逐字相同），因此这次迁移对新站点零影响。
+  transport: 'native',
 };

@@ -346,6 +346,16 @@ export const GLM = withEffort({
     // 它——从**模型表**里删掉（下拉不再出现）与「旧值仍解析得开」必须同时成立，
     // 与兼容空壳 `webcode` 是同一条纪律。
   ],
+  // ## 工具调用**传输形态**（0.22.5，F3）
+  //
+  // GLM 系网页对正文里的调用标签有**原生执行器**（只认 search/open/click/find），
+  // 标签形状会被抢走执行并回灌 unknown tool call（真机 2026-09-13 会话
+  // cacaba8c/ab4c6dc8：模型反复重试标签形状全部阵亡）。因此本站声明
+  // `'codeblock'`——只教 ```json 代码块并明说标签会被吃掉。
+  //
+  // 消费者是 `agent-preset.js:transportNoteFor()`（经 `transportShapeOf`），
+  // 它不再写 `siteId === 'glm'`。z.ai / z.ai(国内) 与 GLM 同源，各自声明。
+  transport: 'codeblock',
 });
 
 export const CHATGPT = withEffort({
@@ -843,6 +853,18 @@ export const ZAI = withEffort({
     // 历史 id `zai:auto` 仍由 ALIASES 解析（它与 `glm:auto` 是两条不同的别名，
     // 各自收敛到**本站点**的档位，不许互相串站点）。
   ],
+  // ## 传输形态：z.ai 走 **label**（0.22.5，F3）
+  //
+  // ⚠ 这一条**刻意与 GLM 不同**，别顺手「统一」掉。改前 `transportNoteFor` 只对
+  // `siteId === 'glm'` 特判，z.ai 与 z.ai 中国站一直走标签形状——这不是疏漏，是
+  // **两个不同的网页产品**（chatglm.cn 与 chat.z.ai 的执行器不同源）。
+  //
+  // 实测钉子：`test/teach-parse-closure.test.mjs` ① 要求「教学文本里的形状必须能被
+  // 解析回真调用」，把 zai 改声明成 codeblock 后它当场红（`markerOk: false`）——
+  // 因为我改的是**声明**、而路由侧仍按 tag 解析，两边分叉。这条用例正是为此存在。
+  //
+  // 迁移纪律（ROADMAP §6.3）：**先把行为照原样声明下来，再谈改行为**。这一轮只做前者。
+  transport: 'label',
 });
 
 // Gemini 的 RPC 流不是稳定契约 — 用 DOM 终态抓取兜底（decoder: 'dom'）。

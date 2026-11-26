@@ -27,7 +27,7 @@ import { findDegenerateRepeat } from './repeat-detect.js';
 import { idleWindowDecision } from './idle-window.js';
 import { createDeliveryTrace, compareStages } from './delivery-trace.js';
 import { createWebControl, buildSessionEvents, mainLineOf, thinkModeOf, siteModeOf, searchModeOf } from './web-control.js';
-import { serializeFirstTurn, serializeDelta, serializePlainTurn, serializePlainDelta, parseAgentReply, findProtocolStart, stripProtocolText, stripProtocolRegions, proseSafeEnd, readCallAt, partialProtocolAt, unresolvedCallFenceAt, closingFenceAfter, headlessCallTailAt, coerceArguments, fillMissingRequired, trainNoteFor, normalizeOfficialToolCalls, normCallArgs, inferToolNameFromArgs, recoverUnparsedCalls, callsLostFromParse, officialToolCallSpecimen, officialCallExampleFor, buildPreset, reconnectNote } from './agent-preset.js';
+import { serializeFirstTurn, serializeDelta, serializePlainTurn, serializePlainDelta, parseAgentReply, findProtocolStart, stripProtocolText, stripProtocolRegions, proseSafeEnd, readCallAt, partialProtocolAt, unresolvedCallFenceAt, closingFenceAfter, headlessCallTailAt, coerceArguments, fillMissingRequired, trainNoteFor, normalizeOfficialToolCalls, normCallArgs, inferToolNameFromArgs, recoverUnparsedCalls, callsLostFromParse, officialToolCallSpecimen, officialCallExampleFor, buildPreset, reconnectNote, configureTransportShapes } from './agent-preset.js';
 // 只用 `teachFor`（1146 的续跑重申、3290 的首轮落盘）——那两处是**真调用**，
 // 即计划 Task 1.4 所说的「教学提示按 teachShape 选支」。
 // `transportShapeForSite` 曾一并 import 但全文件零调用（第三轮自审发现），已移除；
@@ -774,6 +774,19 @@ function isInjectedDefaultSlot(siteId, slot) {
  */
 export function apply(ctx, config = {}) {
   const cfg = { ...DEFAULTS, ...(config || {}) };
+  // 0.22.5（F3）：把「站点传输形态」的查询函数注入协议层。
+  //
+  // 为什么需要注入而不是让 `agent-preset.js` 直接读站点表：那个模块是**协议层**
+  // （浏览器侧 bundle 与宿主侧共用），它不能 import `providers.js`（会把整张站点表
+  // 拖进协议层，且浏览器 bundle 里没有它）。注入让「声明在哪」与「谁读」解耦：
+  // 站点知识留在 `lib/sites/<id>.js` 与 `providers.js` 的 `transport` 字段上。
+  //
+  // 未注入时协议层回落 `'label'`——与改前逐字相同，因此离线测试与旧调用方零影响。
+  configureTransportShapes((siteId) => {
+    const st = getSite(siteId);
+    const v = st && st.transport;
+    return v === 'native' || v === 'codeblock' || v === 'label' ? v : null;
+  });
   // Stable fingerprint surfaced in /__webcode/status so a packed installation
   // can be compared with the workspace build without restarting the GUI here.
   if (!cfg.buildHash) {
