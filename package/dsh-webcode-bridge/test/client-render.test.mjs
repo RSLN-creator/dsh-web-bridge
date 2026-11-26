@@ -35,7 +35,7 @@ const bridgeSrcFrom = (rel) => readFileSync(path.resolve(here, '../lib/', rel), 
 const SESSION_PROPS = { sessionId: 'session-render-test' };
 
 /** 在当前进程里加载 client.cjs 并跑若干渲染周期，返回每次渲染捕获的异常。 */
-async function renderPane({ payloads, which = 'pane', sites = [], roster = null, primitiveOmit = [], waitStats = null, openMenu = false, tabParams = undefined, noTabActions = false, settingsTab = '', sessionProps = SESSION_PROPS, iconNaming = 'legacy', composerSearch = null } = {}) {
+async function renderPane({ payloads, which = 'pane', sites = [], roster = null, primitiveOmit = [], waitStats = null, openMenu = false, tabParams = undefined, noTabActions = false, settingsTab = '', sessionProps = SESSION_PROPS, iconNaming = 'legacy', composerSearch = null, interact = null } = {}) {
   // 0.16.38：设置页按作用域切成「全局页 / 站点页」。站点的账户、模型、提示词三张卡
   // 只在站点页渲染，护栏必须能直接渲染站点页才谈得上验证它们——否则只能断言
   // 「全局页看不见」，那证明不了站点页是对的。`initialSettingsTab` 是给这个用的
@@ -67,11 +67,13 @@ async function renderPane({ payloads, which = 'pane', sites = [], roster = null,
   // `conversation.composer.dock` 的组件，于是「药丸长什么样、点了会怎样」
   // 这整条路径在测试里是空白——护栏再密也拦不住它回归。
   let DockComponent = null;
-  // 0.19.97：dock 座位现在有**两枚**条目（等待药丸 order 20 / 联网搜索开关 order 21）。
-  // 旧桩只留「最后一个注册的」，新增一枚就会把药丸的用例全部变成「在测搜索开关」
-  // 而断言仍写着药丸文案——那不是产品缺陷，是桩建模失真（同 0.15.12 三个 kind 的教训）。
-  // 按 id 收全，`which: 'dock'` 仍指等待药丸（既有用例零位移），搜索开关单列一个 which。
+  // 0.19.97：dock 座位当时有两枚条目（等待药丸 + 联网搜索开关）。0.22.4 起两枚
+  // 控件搬进 conversation.input.left（用户明令「不能对底部状态显示行增改」），
+  // dock 只剩等待药丸；`which: 'dock'` 的旧语义（等待药丸）不变。
   const DockComponents = new Map();
+  // 0.22.4：输入框左下控制行（conversation.input.left，完全权限那一行）的两枚
+  // 选择器（联网搜索 webcode-search / 本地工具 webcode-tools）。按 id 收。
+  const LeftComponents = new Map();
   const MenuItems = [];
   // 0.19.51：收下每个 menu.item 注册的 id，用于断言「带 id 且互不相同」。
   const MenuItemIds = [];
@@ -211,6 +213,15 @@ async function renderPane({ payloads, which = 'pane', sites = [], roster = null,
         FISH_LOGO_PATH: '<path d="M11.58 17.04C6.5 16.6 1 12.6 1 8.5 1 3.8 5.6 0 11.6 0c5.4 0 10 3 11.2 7.2L14 6l-2.4 11z" fill="currentColor"/>',
         FISH_LOGO_VIEWBOX: { width: 23.16, height: 17.04 },
         useDismissOnOutsidePointer: () => {},
+        // 0.22.4：官方 RiskConfirmation 原语（完全权限弹窗那颗）。桩按真实契约
+        // 给：title/description/acknowledgeLabel/confirmLabel 等从 props 进，
+        // 渲染出标题/正文/确认词三个文本；onAcknowledgedChange/onConfirm 透传，
+        // 行为用例据此走「勾选 → 确认」两步。open=false 时与官方同形返回 null。
+        RiskConfirmation: ({ open, title, description, confirmLabel, acknowledged, onAcknowledgedChange, onConfirm, onCancel }) => (open ? ({
+          type: 'RiskConfirmationStub',
+          props: { title, description, confirmLabel, acknowledged, onAcknowledgedChange, onConfirm, onCancel },
+          children: [title, description, confirmLabel],
+        }) : null),
         // 0.16.39：官方弹层定位钩子。桩返回一个固定坐标（而不是 null）：
         //   · 返回 null → client.cjs 走内联回落分支，**左对齐那条路根本没被测到**；
         //   · 返回坐标 → 面板带上 left/top 样式，护栏才能断言「坐标来自官方钩子」。
@@ -253,8 +264,12 @@ async function renderPane({ payloads, which = 'pane', sites = [], roster = null,
     // 「在途等待时 1 秒一问」是需求的一半（10 秒一问的话数字 10 秒才动一格）。
     global.setInterval = (_fn, ms) => { intervalDelays.push(ms); return {}; };
     global.clearInterval = () => {};
-    global.fetch = async (url) => {
+    // 0.22.4：控制行选择器的写入路径需要行为证据——fetch 桩记下每次调用的
+    // url/method/body（读操作也不误伤：method 缺省记 GET）。
+    const fetchCalls = [];
+    global.fetch = async (url, opts) => {
       const u = String(url);
+      fetchCalls.push({ url: u, method: (opts && opts.method) || 'GET', body: (opts && opts.body) || null });
       let body = { ok: true };
       if (u.includes('/__webcode/window')) { windowHits++; body = current; }
       else if (u.includes('/__webcode/status')) {
@@ -286,7 +301,14 @@ async function renderPane({ payloads, which = 'pane', sites = [], roster = null,
             tasksSource: roster.tasksSource ?? null,
           } : {}) };
       }
-      else if (u.includes('/__webcode/settings')) body = { ok: true, extraPrompt: '', sendGapMs: 10000, thinkMode: 'auto', subAgentMode: 'own', subAgentSite: 'follow' };
+      else if (u.includes('/__webcode/settings')) {
+        // 0.22.4：写入回显——ToolsSelect 的 apply 读回 `toolsEnabled` 决定触发器
+        // 状态词；桩按请求体回显，写什么读到什么（与真实 POST settings 同形）。
+        const wants = opts && opts.body && /"toolsEnabled":\s*(true|false)/.exec(String(opts.body));
+        body = wants
+          ? { ok: true, toolsEnabled: wants[1] === 'true', extraPrompt: '', sendGapMs: 10000, thinkMode: 'auto', subAgentMode: 'own', subAgentSite: 'follow' }
+          : { ok: true, extraPrompt: '', sendGapMs: 10000, thinkMode: 'auto', subAgentMode: 'own', subAgentSite: 'follow' };
+      }
       else if (u.includes('/__webcode/prompt-variants')) {
         // 0.14.0：设置页默认显示首轮提示词。变体必须真的带 text，否则「默认显示」
         // 只会渲染一个空 <pre>，与折叠起来没有区别。
@@ -312,9 +334,14 @@ async function renderPane({ payloads, which = 'pane', sites = [], roster = null,
       // 0.19.97：会话界面的「联网搜索」开关。默认给「已校准的 deepseek + auto」，
       // 与真实服务端对已发过言的 deepseek 会话的输出同形；`composerSearch` 可整体替换
       // （覆盖「没发过言 = 站点未知」与「未校准站点」两条降级路径）。
-      else if (u.includes('/__webcode/composer-search')) body = composerSearch || {
-        ok: true, siteId: 'deepseek', mode: 'auto', effective: 'auto', calibrated: true, reason: 'read',
-      };
+      // 0.22.4：带 mode 的写入按请求体回显（与真实 POST composer-search 的 written
+      // 响应同形），行为用例据此断言「选择器真的写了站点档」。
+      else if (u.includes('/__webcode/composer-search')) {
+        const m = opts && opts.body ? (/"mode":"(auto|on|off)"/.exec(String(opts.body)) || [])[1] : null;
+        body = composerSearch || (m
+          ? { ok: true, siteId: 'deepseek', mode: m, effective: m, calibrated: true, reason: 'written', note: '已保存。下一次发送起生效。' }
+          : { ok: true, siteId: 'deepseek', mode: 'auto', effective: 'auto', calibrated: true, reason: 'read' });
+      }
       // 0.15.11：等待药丸的数据面。服务端已把文案与明细算好（label / detailRows），
       // 客户端只负责渲染——夹具照真实载荷形状给，含本会话与累计两类行。
       // 0.16.24：`waitStats` 可整体替换该载荷（在途等待用例要带 live/now/liveValue），
@@ -389,6 +416,9 @@ async function renderPane({ payloads, which = 'pane', sites = [], roster = null,
           if (def?.name === 'settings.section') SettingsComponent = Comp;
           if (def?.name === 'sidebar.right.tab.menu.item') { MenuItems.push(Comp); MenuItemIds.push(def.id); }
           if (def?.name === 'conversation.composer.dock') { DockComponent = Comp; if (def.id) DockComponents.set(def.id, Comp); }
+          // 0.22.4：控制行（conversation.input.left）条目按 id 收——与 dock 同一条纪律：
+          // 旧桩只留「最后一个注册的」，两枚选择器会互相挤掉。
+          if (def?.name === 'conversation.input.left' && def.id) LeftComponents.set(def.id, Comp);
           // 0.15.12/0.16.0：左栏入口与中央列 main 座位。list 座位带 id（= main key）；
           // main 是 keyed 座位，按 key 派发。两者分别收下，用于断言成对且同名。
           if (def?.name === 'sidebar.panellist') PanelEntries.push({ id: def.id, order: def.order, label: def.label, Comp });
@@ -460,12 +490,18 @@ async function renderPane({ payloads, which = 'pane', sites = [], roster = null,
     // 因此 `which: 'tasks'` 去 MainComponents 取，而不是 PaneComponents。
     const TASKS_PANEL_ID = 'webcode-tasks-panel';
     const Target = which === 'settings' ? SettingsComponent
-      // 0.19.97：两枚 dock 条目按 id 取；`dock` 保持「等待药丸」的旧语义（零位移）。
+      // 0.19.97：dock 条目按 id 取；`dock` 保持「等待药丸」的旧语义（零位移）。
+      // 0.22.4：`dock-search` 随药丸撤出状态行一并退役（座位上不再有这枚）。
       : which === 'dock' ? (DockComponents.get('webcode-wait') || DockComponent)
-        : which === 'dock-search' ? DockComponents.get('webcode-search')
+        // 0.22.4：控制行两枚选择器（原 dock-search 的继任座位）。
+        : which === 'input-search' ? LeftComponents.get('webcode-search')
+        : which === 'input-tools' ? LeftComponents.get('webcode-tools')
         : which === 'tasks' ? MainComponents.get(TASKS_PANEL_ID)
           : PaneComponents.get(PANE_KEYS[which] || PANE_KEYS.pane);
     if (which === 'dock') assert.ok(DockComponent, 'conversation.composer.dock 从未注册');
+    if (which === 'input-search' || which === 'input-tools') {
+      assert.ok(Target, 'conversation.input.left 未注册 ' + which + '（0.22.4 起控制行条目必须挂在完全权限那一行）');
+    }
     if (which === 'tasks') {
       assert.ok(Target, '未注册 main 座位 ' + TASKS_PANEL_ID
         + '（已注册：' + [...MainComponents.keys()].join(', ') + '）——任务板必须由左栏入口 + main 成对提供');
@@ -515,6 +551,21 @@ async function renderPane({ payloads, which = 'pane', sites = [], roster = null,
         try { tree = instantiate(Target(paneProps)); } catch (e) { errors.push(e); break; }
         for (const fn of pendingEffects) { try { fn(); } catch (e) { errors.push(e); } }
         await flush(); await flush(); await flush(); await flush();   // ← 异步 setState 必须在这里落地
+        // 0.22.4：行为钩子——第 3 轮（读数已热）把树交给用例做交互（选菜单行/
+        // 勾选并确认）。`rerender()` 在交互中途同步重渲染一次（mock setState 是
+        // 同步写 states），让用例能拿到「交互后的树」继续第二步；之后的 pass 继续
+        // 走，写入 fetch 都发生在桩还活着的窗口里。
+        if (interact && pass === 2) {
+          try {
+            // rerender：先按 pass 开头的同一套重置（hook 游标归零）再重渲染——
+            // 不重置的话全局游标停在半途，第二次渲染会从错位的槽位读状态。
+            interact(tree, () => {
+              cursor = 0; effectSlotCursor = 0; pendingEffects = [];
+              tree = instantiate(Target(paneProps));
+              return tree;
+            });
+          } catch (e) { errors.push(e); }
+        }
       }
     }
     return {
@@ -530,6 +581,8 @@ async function renderPane({ payloads, which = 'pane', sites = [], roster = null,
       viewDefinitions: ViewComponents,
       // 0.16.24：药丸 setInterval 的周期序列（静止 10000 / 在途 1000）。
       intervalDelays,
+      // 0.22.4：fetch 桩记录的全部调用（url/method/body），控制行选择器的写入证据。
+      fetchCalls,
     };
   } finally {
     global.window = saved.window; global.document = saved.document;
@@ -752,8 +805,12 @@ test('★ 0.19.7 设置页控件不得探出卡片：控件规则必须带 box-s
   const src = bridgeSrcFrom('client.cjs');
   // 逐条按**源码顺序**检查，并允许「基础规则定了盒子模型、后续规则只覆盖别的属性」
   // 这种正常写法（级联里同一个元素两条规则是合规的）。
-  const rules = [...src.matchAll(/"(\.hwb-(?:model-select|prompt-input|input|select|textarea)[^"]*)\{([^}]*)\}"/g)];
-  assert.ok(rules.length >= 3, '控件 CSS 规则解析失败（只找到 ' + rules.length + ' 条）——先修本测试的解析');
+  //
+  // 0.22.4：正则的类名范围收窄。原来还包含 `input|select|textarea`（任务板弹窗的
+  // 控件），那三个类名已随任务板删除；留着它们会让这条用例在「规则数 >= 3」上
+  // 假红——**断言的对象必须是仍然存在的控件**，否则它测的是历史。
+  const rules = [...src.matchAll(/"(\.hwb-(?:model-select|prompt-input)[^"]*)\{([^}]*)\}"/g)];
+  assert.ok(rules.length >= 2, '控件 CSS 规则解析失败（只找到 ' + rules.length + ' 条）——先修本测试的解析');
   let sawBoxSizing = false;
   let sawMaxWidth = false;
   let base = null;
@@ -1415,47 +1472,155 @@ function findByClass(el, cls, out = []) {
   return out;
 }
 
-test('★ 0.19.97 会话界面：联网搜索开关真的挂在 dock 上，并显示服务端给的生效值', async () => {
-  const { errors, tree } = await renderPane({ which: 'dock-search', payloads: [{}] });
-  assert.deepEqual(errors, [], '联网搜索开关渲染抛错：' + errors.map(e => e.message).join('; '));
+test('★ 0.22.4 控制行：联网搜索选择器挂在 conversation.input.left（完全权限那行）', async () => {
+  // 用户 2026-10-25 三条明令的落地判据（见 SearchSelect 头注释）：
+  //   ① 撤出状态行、进控制行；② 仅 ds 渲染（下两条用例钉）；③ 官方同款选择器。
+  const { errors, tree } = await renderPane({ which: 'input-search', payloads: [{}], openMenu: true });
+  assert.deepEqual(errors, [], '联网搜索选择器渲染抛错：' + errors.map(e => e.message).join('; '));
   const text = treeText(tree);
-  assert.match(text, /联网搜索/, 'dock 里必须真的出现「联网搜索」这一枚（用户的报障就是它不存在）');
-  assert.match(text, /自动/, '默认生效值 auto 必须可见（服务端 searchModeOf 的回落结果）');
-  const btns = findByClass(tree, 'hwb-searchpill');
-  assert.equal(btns.length, 1, '必须恰好一枚搜索开关按钮');
+  assert.ok(text.includes('联网搜索'), '控制行里必须真的出现「联网搜索」（缺入口正是 0.19.97 的报障）');
+  assert.ok(text.includes('自动'), '默认生效值 auto 必须可见（服务端 searchModeOf 的回落结果）');
+  // ③ 官方同款：菜单三态齐列（Menu 桩 openMenu 强制展开），触发器是胶囊选择器。
+  assert.ok(text.includes('开启') && text.includes('关闭'), '菜单必须列出 自动/开启/关闭 三态');
+  const btns = findByClass(tree, 'hwb-modetrigger');
+  assert.equal(btns.length, 1, '必须恰好一枚联网搜索触发器');
   const btn = btns[0];
-  assert.equal(typeof btn.props.onClick, 'function', '按钮必须可点（否则还是「没有功能」）');
-  assert.equal(btn.props.disabled, false, '已校准 + 已知站点时必须可点');
-  assert.equal(btn.props['aria-pressed'], false, 'auto 不是「已开启」，aria-pressed 必须为 false');
+  assert.equal(btn.props['aria-haspopup'], 'menu', '官方选择器形态：aria-haspopup=menu');
+  assert.equal(btn.props['aria-expanded'], false, '初始收起');
+  assert.equal(typeof btn.props.onClick, 'function', '触发器必须可点（否则还是「没有功能」）');
+  // 官方 PermissionSelect 同款：菜单向上开 + portal（取证于 ui-permission-presets）。
+  const src = bridgeSrcFrom('client.cjs');
+  const searchMenu = src.slice(src.indexOf('function SearchSelect'), src.indexOf('function ToolsSelect'));
+  assert.match(searchMenu, /side:\s*'top'/, '菜单必须向上开（与完全权限同向）');
+  assert.match(searchMenu, /portal:\s*true/, '菜单必须 portal（官方 PermissionSelect 同款）');
+  assert.match(searchMenu, /selectedId:\s*mode/, '菜单必须标出当前生效项');
 });
 
-test('★ 0.19.97 会话界面：没发过言（站点未知）时如实禁用，不猜 deepseek', async () => {
-  // 服务端对「这个会话还没发过任何消息」的会话回 siteId:null。客户端此时**不得**
-  // 回落成 deepseek 并允许点——那会写出一档用户并不存在于其中的站点设置。
+test('★ 0.22.4 非 ds：站点未知（还没发过言）整枚不渲染，不猜 deepseek', async () => {
+  // 用户明令「非 ds web 模型不用有联网搜索」。服务端对「这个会话还没发过任何消息」
+  // 回 siteId:null——旧药丸此时摆一枚灰的；新判据是**整枚不出现**（控制行里一枚
+  // 永远点不动的噪音），更不许回落成 deepseek（那会写到错的站点档）。
   const { errors, tree } = await renderPane({
-    which: 'dock-search', payloads: [{}],
+    which: 'input-search', payloads: [{}],
     composerSearch: { ok: true, siteId: null, mode: 'auto', effective: 'auto', calibrated: false, reason: 'session-site-unknown', note: '这个会话还没向任何站点发送过消息' },
   });
   assert.deepEqual(errors, [], '站点未知分支不得抛错');
-  const btn = findByClass(tree, 'hwb-searchpill')[0];
-  assert.ok(btn, '站点未知时按钮仍需存在（只是不可点），否则用户不知道有这个能力');
-  assert.equal(btn.props.disabled, true, '站点未知时必须禁用（点了会写到错的站点档）');
-  assert.match(String(btn.props.title), /还没发过消息/, '必须如实说明为什么不可用');
+  assert.equal(findByClass(tree, 'hwb-modetrigger').length, 0, '站点未知时不得渲染联网搜索（用户明令非 ds 不出现）');
+  assert.ok(!treeText(tree).includes('联网搜索'), '文案也不得残留');
 });
 
-test('★ 0.19.97 会话界面：未校准站点显示「未校准」并禁用（不许假承诺）', async () => {
-  // 当前只有 deepseek 有 searchTogglePattern 契约；对别的站点写站点档不会报错，
-  // 但驱动**不会**去点网页控件。若不在这里禁用，用户会以为开了、其实没开——
-  // 正是本仓库「说做了、其实没做」那一族。
+test('★ 0.22.4 非 ds：未校准站点（glm）同样不渲染，不给假承诺', async () => {
+  // 当前只有 deepseek 有 searchTogglePattern 契约；别的站点写了站点档也不生效。
+  // 药丸时代用「未校准 + 禁用」解释；控制行里按用户判据直接不出现。
   const { errors, tree } = await renderPane({
-    which: 'dock-search', payloads: [{}],
+    which: 'input-search', payloads: [{}],
     composerSearch: { ok: true, siteId: 'glm', mode: 'auto', effective: 'auto', calibrated: false, reason: 'read' },
   });
   assert.deepEqual(errors, []);
-  const btn = findByClass(tree, 'hwb-searchpill')[0];
-  assert.equal(btn.props.disabled, true, '未校准站点必须禁用');
-  assert.match(String(btn.props.title), /尚未校准/, '必须说明未校准，而不是静默可点');
+  assert.equal(findByClass(tree, 'hwb-modetrigger').length, 0, '未校准站点不得渲染联网搜索');
+  assert.ok(!treeText(tree).includes('联网搜索'), '文案也不得残留');
 });
+
+test('★ 0.22.4 联网搜索：选「关闭」直接写站点档；选「开启」必先过官方安全确认', async () => {
+  // 降险方向（auto/off）直接写；升险方向（on）必须先过 RiskConfirmation——
+  // 与完全权限弹窗同一颗（用户明令「一致UI和动画等表现」）。行为证据走 fetchCalls：
+  // 选 off ⇒ 立刻有 POST composer-search mode=off；选 on ⇒ 先出现确认卡、且
+  // 确认前**零写入**，确认后才写 mode=on。
+  const gate = await renderPane({
+    which: 'input-search', payloads: [{}], openMenu: true,
+    interact: (tree) => {
+      const menu = findByType(tree, 'MenuStub')[0];
+      assert.ok(menu, 'Menu 桩未渲染（选择器退化了？）');
+      menu.props.onSelect('on');
+    },
+  });
+  assert.deepEqual(gate.errors, [], '选「开启」路径抛错：' + gate.errors.map(e => e.message).join('; '));
+  assert.ok(treeText(gate.tree).includes('确认开启联网搜索'), '选「开启」必须先弹出官方安全确认卡');
+  assert.ok(!gate.fetchCalls.some(c => c.url.includes('composer-search') && /"mode":"on"/.test(c.body || '')),
+    '确认之前不得写入 mode=on（安全警告必须真的拦住）');
+  const direct = await renderPane({
+    which: 'input-search', payloads: [{}], openMenu: true,
+    interact: (tree) => { findByType(tree, 'MenuStub')[0].props.onSelect('off'); },
+  });
+  assert.deepEqual(direct.errors, [], '选「关闭」路径抛错');
+  assert.ok(direct.fetchCalls.some(c => c.url.includes('composer-search') && c.method === 'POST' && /"mode":"off"/.test(c.body || '')),
+    '降险方向必须直接写入站点档（不经确认）');
+});
+
+test('★ 0.22.4 控制行：本地工具选择器在完全权限那行，「开启」必过官方安全确认', async () => {
+  const { errors, tree } = await renderPane({ which: 'input-tools', payloads: [{}], openMenu: true });
+  assert.deepEqual(errors, [], '本地工具选择器渲染抛错');
+  const text = treeText(tree);
+  assert.ok(text.includes('本地工具'), '控制行里必须出现「本地工具」');
+  assert.ok(text.includes('本地工具 · 关'), '默认关闸状态必须可见（0.22.2 起默认纯网页会话）');
+  const btn = findByClass(tree, 'hwb-modetrigger')[0];
+  assert.equal(btn.props['aria-haspopup'], 'menu', '官方选择器形态');
+  assert.ok(text.includes('关闭') && text.includes('开启'), '菜单必须列出 关闭/开启 两态');
+  // 行为：选「开启」→ 官方 RiskConfirmation（确认前零写入）；确认后写入。
+  const gated = await renderPane({
+    which: 'input-tools', payloads: [{}], openMenu: true,
+    interact: (tree) => { findByType(tree, 'MenuStub')[0].props.onSelect('on'); },
+  });
+  assert.deepEqual(gated.errors, [], '选「开启」路径抛错');
+  assert.ok(treeText(gated.tree).includes('确认开启本地工具调用'), '必须弹出官方安全确认卡（完全权限同款）');
+  assert.ok(!gated.fetchCalls.some(c => c.url.includes('/__webcode/settings') && /"toolsEnabled":\s*true/.test(c.body || '')),
+    '确认之前不得写入 toolsEnabled=true');
+  const confirmed = await renderPane({
+    which: 'input-tools', payloads: [{}], openMenu: true,
+    interact: (tree, rerender) => {
+      findByType(tree, 'MenuStub')[0].props.onSelect('on');
+      const card = findByType(rerender(), 'RiskConfirmationStub')[0];
+      assert.ok(card, '确认卡未出现');
+      // 官方交互两步：勾选承认风险 → 确认。
+      card.props.onAcknowledgedChange(true);
+      card.props.onConfirm();
+    },
+  });
+  assert.deepEqual(confirmed.errors, [], '确认路径抛错');
+  assert.ok(confirmed.fetchCalls.some(c => c.url.includes('/__webcode/settings') && /"toolsEnabled":\s*true/.test(c.body || '')),
+    '确认后必须真的写入 toolsEnabled=true');
+  assert.ok(treeText(confirmed.tree).includes('本地工具 · 开'), '写入后触发器状态词必须翻成「开」');
+});
+
+test('★ 0.22.4 降级：老宿主没有 RiskConfirmation 时回落 ToolsEnableDialog，语义完整', async () => {
+  // 0.16.23 的规矩：降级不是崩溃。官方确认卡缺位时，本地工具的「开启」仍必须
+  // 有确认（回落 0.22.2 的自绘 ToolsEnableDialog），联网搜索的「开启」退回直接
+  // 写入（药丸时代本就没有确认）。
+  const { errors, tree } = await renderPane({
+    which: 'input-tools', payloads: [{}], openMenu: true, primitiveOmit: ['RiskConfirmation'],
+    interact: (t) => { findByType(t, 'MenuStub')[0].props.onSelect('on'); },
+  });
+  assert.deepEqual(errors, [], '缺 RiskConfirmation 不得崩（降级不是崩溃）');
+  assert.ok(treeText(tree).includes('开启本地工具调用'), '必须回落自绘确认弹窗（确认语义不许丢）');
+  const search = await renderPane({
+    which: 'input-search', payloads: [{}], openMenu: true, primitiveOmit: ['RiskConfirmation'],
+    interact: (t) => { findByType(t, 'MenuStub')[0].props.onSelect('on'); },
+  });
+  assert.deepEqual(search.errors, [], '缺 RiskConfirmation 时联网搜索不得崩');
+  assert.ok(search.fetchCalls.some(c => c.url.includes('composer-search') && /"mode":"on"/.test(c.body || '')),
+    '联网搜索在老宿主上退回直接写入（药丸时代行为）');
+});
+
+test('★ 0.22.4 状态行纪律：composer.dock 只剩等待药丸，搜索/工具不得回流', () => {
+  // 用户明令「不能对底部状态显示行增加/修改东西」。0.19.97/0.22.2 的两枚药丸
+  // 已搬进 conversation.input.left；这条把「不回流」钉成可执行判据。
+  const src = bridgeSrcFrom('client.cjs');
+  const dockSeats = [...src.matchAll(/'conversation\.composer\.dock'[^)]*?id:\s*'([^']+)'/g)].map(m => m[1]);
+  assert.deepEqual(dockSeats, ['webcode-wait'], 'composer.dock 只许注册等待药丸，当前注册：' + JSON.stringify(dockSeats));
+  const leftSeats = [...src.matchAll(/'conversation\.input\.left'[^)]*?id:\s*'([^']+)'/g)].map(m => m[1]);
+  assert.deepEqual(leftSeats, ['webcode-search', 'webcode-tools'], '两枚选择器必须都在 input.left（完全权限那行）');
+  // 旧药丸样式族不得残留（留着不用的样式比没有更糟——本仓库既定纪律）。
+  assert.ok(!src.includes('hwb-searchpill'), '药丸样式 .hwb-searchpill 应随药丸一起删除');
+});
+
+/** 0.22.4：在渲染树里找指定桩类型（MenuStub / RiskConfirmationStub）的节点。 */
+function findByType(el, type, out = []) {
+  if (el === null || el === undefined || typeof el !== 'object') return out;
+  if (Array.isArray(el)) { for (const c of el) findByType(c, type, out); return out; }
+  if (el.type === type) out.push(el);
+  for (const c of (el.children || [])) findByType(c, type, out);
+  return out;
+}
 
 test('★ 等待药丸：靠官方 dock 行自身的 flex 同栏，且不得有几何 hack', () => {
   // 用户原话：「写死的会被侧面面板挤到重叠的」。0.15.10 用负上边距把本行拽进
@@ -1966,9 +2131,27 @@ test('★ 0.16.37 站点目录：官方「新建终端」同款胶囊 + 右侧�
   assert.ok(/\.hwb-site-trigger\{[^}]*width:44px/.test(src), '右侧触发器不是官方的 44px 宽');
   assert.ok(/\.hwb-site-trigger\{[^}]*align-self:stretch/.test(src), '右侧触发器没有撑满胶囊高度');
   assert.ok(/\.hwb-site-trigger\{[^}]*border-radius:0 24px 24px 0/.test(src), '右侧触发器圆角不是官方的右侧半胶囊');
-  // 标题 / 说明两行的字号（官方 15px / 13px）
-  assert.ok(/\.hwb-site-title\{[^}]*font-size:15px/.test(src), '标题字号不是官方的 15px');
-  assert.ok(/\.hwb-site-desc\{[^}]*font-size:13px/.test(src), '说明行字号不是官方的 13px');
+  // 标题 / 说明两行的字号（官方 TerminalGuide.module.css:5 的 14px / 13px）
+  //
+  // 0.22.4 修正：这里原先断言 15px，并把「15px」称作「官方的」——**官方没有这个值**。
+  // 实读出处在 `reference/deepseek-harness/packages/client/ui-sidebar-terminal/src/
+  // client/TerminalGuide.module.css:5`（`.title{font-size:14px}`）。护栏把错值
+  // 钉了整整九个版本，所以这条断言现在同时钉「出处文件存在」这个前提。
+  assert.ok(/\.hwb-site-title\{[^}]*font-size:14px/.test(src), '标题字号必须对齐官方 TerminalGuide 的 14px');
+  assert.ok(/\.hwb-site-desc\{[^}]*font-size:13px/.test(src), '说明行字号必须对齐官方 TerminalGuide 的 13px');
+  {
+    // 出处核对：官方那一份的真实取值。用相对本测试文件的路径，不依赖仓库根的
+    // 绝对位置（CI 克隆到任意目录都成立）。文件缺失时 skip 而不是假绿——
+    // `reference/` 是本地逆向参考树，可能不在某些检出里。
+    const guidePath = path.resolve(here,
+      '../../../reference/deepseek-harness/packages/client/ui-sidebar-terminal/src/client/TerminalGuide.module.css');
+    let guide = null;
+    try { guide = readFileSync(guidePath, 'utf8'); } catch { /* 无参考树：跳过出处核对 */ }
+    if (guide) {
+      assert.match(guide, /\.title\s*\{[^}]*font-size:\s*14px/, '官方 TerminalGuide.title 已不是 14px —— 上面的断言该跟着改，别留错值');
+      assert.match(guide, /\.description\s*\{[^}]*font-size:\s*13px/, '官方 TerminalGuide.description 已不是 13px —— 上面的断言该跟着改');
+    }
+  }
   // ③ 官方原语在位，自绘那套不在
   assert.ok(/const Button = primitives\.Button/.test(src), '没有取官方 Button 原语 —— 胶囊的两半都得是它');
   assert.ok(/const Menu = primitives\.Menu/.test(src), '没有取官方 Menu 原语');
@@ -2090,13 +2273,16 @@ test('★ 0.19.36 报错与长文本载体必须带换行保护（没有可断�
   // 面板内那两段错误正文。
   assert.match(src, /\.hwb-guide p\{[^}]*overflow-wrap:anywhere/,
     '连接失败正文（含 origin 与 HTTP 状态）必须能换行');
-  assert.match(src, /\.hwb-form-error\{[^}]*overflow-wrap:anywhere/,
-    '表单错误必须能换行');
-  // 任务板卡片标题/描述：用户与 AI 写的长标题最常出现在这里。
-  assert.match(src, /\.hwb-kcard-title\{[^}]*overflow-wrap:anywhere/,
-    '任务卡标题必须能换行');
-  assert.match(src, /\.hwb-kcard-desc\{[^}]*overflow-wrap:anywhere/,
-    '任务卡描述必须能换行');
+  // 0.22.4：这一条原本还断言 `.hwb-form-error` / `.hwb-kcard-title` /
+  // `.hwb-kcard-desc` 三条规则。那三条的组件（任务板的填单弹窗、卡片标题与描述）
+  // 在 0.22.0 已整块删除，规则随 0.22.4 的死样式清理一并删除 —— 护栏断言一条
+  // **已不存在的规则**，等于把「死代码必须留着」写成了纪律。
+  // 现在改成正面判据：死类名不得复活（新增元素要换行保护时，
+  // 断言写在它自己那条活规则上）。
+  for (const dead of ['hwb-form-error', 'hwb-kcard-title', 'hwb-kcard-desc', 'hwb-input', 'hwb-select', 'hwb-textarea']) {
+    assert.ok(!new RegExp('\\.' + dead + '\\{').test(src),
+      `已随任务板删除的 .${dead} 不得复活（要新样式就换新类名，别把死规则捡回来）`);
+  }
   // 独立设置页的同一个载体（settings-page.js 是另一份 HTML，不在 client bundle 里）。
   const page = bridgeSrcFrom('settings-page.js');
   assert.match(page, /\.hint \{[^}]*overflow-wrap: anywhere/,

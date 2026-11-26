@@ -8,11 +8,12 @@
 // 这条约束解释了很多看着「绕」的地方：例如等待时长的文案在服务端算（wait-stats.js），
 // 而不是在这里再写一份 formatDuration——两份实现迟早会长得不一样。
 //
-// 本文件承载四块界面：
+// 本文件承载三块界面（0.22.0 删掉了第四块「任务板」）：
 //   1. 官方右侧栏的网页镜像面板（sidebar.right.pane.tab）与标签动作菜单；
 //   2. 原生设置页「网页桥接」分区（settings.section）：账户/登录、站点模型、提示词；
-//   3. 输入框底下的等待速览（conversation.composer.dock）与会话头右上角开关；
-//   4. 左栏全局面板入口（sidebar.panellist）与同名中央列页面（main）：任务板。
+//   3. 输入框：左下控制行的联网搜索/本地工具选择器（conversation.input.left，
+//      0.22.4 起）与底下的等待速览（conversation.composer.dock——状态行只此一件，
+//      用户 2026-10-25 明令不得增改）。
 //
 // 纪律：**只读、不造假状态**。任何拿不到的真实值都如实显示「未知 / 读不到」，
 // 绝不回落成一个看起来正常的默认值（详见各组件上方注释）。
@@ -139,6 +140,19 @@ window.__ModuleLoader__.load({
     const Button = primitives.Button || (({ children, ...rest }) => h('button', { type: 'button', ...rest }, children));
     const Menu = primitives.Menu || (() => null);
     const IconChevronDown = iconOf('IconChevronDownOutline14', 'IconChevronDownOutlineRegular');
+    // 0.22.4：输入框左下控制行（conversation.input.left，完全权限那一行）的两枚
+    // 模式选择器要第三颗官方原语：`RiskConfirmation`——官方「完全权限」弹窗用的
+    // 就是它（带勾选承认风险的确认卡）。用户 2026-10-25 原话「提示和选择完全权限
+    // 弹窗的安全警告一致UI和动画等表现」，因此不 自 绘 同 款：直接用同一颗组件，
+    // UI/动画天然逐字一致。
+    //
+    // 降级（0.16.23 的规矩）：老宿主 primitives 没有它时为 null——联网搜索的「开启」
+    // 退回直接写入（药丸时代本就没有确认），本地工具回落 ToolsEnableDialog
+    //（0.22.2 那颗自绘确认弹窗保留的唯一理由）。
+    const RiskConfirmation = primitives.RiskConfirmation || null;
+    // Menu 同代在场判定：老宿主连 Menu 都没有时，选择器退回药丸时代的「点击循环」，
+    // 触发器仍是一枚可用的开关（不因缺菜单而变死按钮）。
+    const canMenu = typeof primitives.Menu === 'function';
     // 等待统计用的图标：官方 primitives 没有 gauge/clock 图标，队列图标是同一
     // 语义域里最近的一个（「还没轮到发送」）。与官方一样只取 14px 线框图标。
     const IconWait = ({ size }) => h(IconQueueOutline14, { size });
@@ -719,36 +733,35 @@ window.__ModuleLoader__.load({
     }
 
     /**
-     * 会话界面上的「联网搜索」开关（0.19.97）。
+     * 会话输入框左下的「联网搜索」选择器（0.22.4；0.19.97 的 dock 药丸搬进控制行）。
      *
-     * ## 为什么在会话里再加一个（用户 2026-10-20 原话）
+     * ## 用户 2026-10-25 的三条明令（本版改动的判据源）
      *
-     * 「本插件没法做到完美兼容……就拿最少状态的 ds 举例——都缺少点击联网搜索的
-     * 按钮/功能呢，和网页版不完全适配」。
+     *  1.「不能对底部状态显示行增加/修改东西」——0.19.97 把这枚开关挂进了
+     *     conversation.composer.dock（官方状态行），本版撤出：座位改到
+     *     conversation.input.left（完全权限那一行的左端、框内左下角）。状态行从此
+     *     只剩等待药丸与官方自己的内容。
+     *  2.「非 ds web 模型不用有联网搜索」——站点未知（会话还没发过言）与未校准
+     *     （当前只有 deepseek 校准过搜索开关，contract.js 的 searchTogglePattern）
+     *     都**不渲染**。药丸时代摆一枚灰的「未校准」还有解释作用；控制行里它
+     *     只是一个永远点不动的噪音。
+     *  3.「简短的、和完全权限那样的上下框选择模式」——触发器逐项抄官方
+     *     PermissionSelect 的 .trigger（CSS 见下方 .hwb-modetrigger 注释），菜单走
+     *     官方 Menu（side:'top' + portal，向上开、键盘走行、外侧关闭全是官方的）；
+     *     升险方向「开启」先过官方 RiskConfirmation（完全权限弹窗同款安全警告）。
      *
-     * 事实：搜索开关 0.19.94 就有（驱动会点网页控件并回读确认），但它只露在
-     * **设置页 → deepseek 分区**，会话界面里没有任何入口。用户天天在会话里看网页版，
-     * 网页版那颗「联网搜索」就在输入框旁边——桥这边看不到，自然是「缺功能」。
-     *
-     * ## 与设置页那份的关系（不是第二套真相）
-     *
-     * 两者读写**同一个** `searchModeBySite[siteId]`，判据与回落链都在服务端
-     * （`web-control.js` 的 `searchModeOf` + `POST composer-search`）。本组件只做三件事：
-     * 拉读数、发写入、如实显示服务端给的 reason/note。
-     *
-     * ## 「读不到就说读不到」
-     *
-     * 站点由服务端按「这个会话最近一次真实发送落在哪」给出（`sessionSiteOf`）。
-     * 没发过言 ⇒ `siteId: null` ⇒ 这里显示「本站点未知」并禁用，**不猜默认站点**；
-     * 站点未校准（当前只有 deepseek 有 `searchTogglePattern` 契约）⇒ 显示「未校准」
-     * 并禁用，不给出「点了会生效」的假承诺。
+     * 数据面不动：读 POST composer-search（不带 mode 即只读）、写带 mode，站点与
+     * 校准判定全在服务端，本组件仍不猜站点。
      */
-    function SearchToggle(owner) {
+    function SearchSelect(owner) {
       const sessionId = useCurrentSessionId(owner);
       const [state, setState] = React.useState(null);
-      const [notice, setNotice] = React.useState('');
+      const [open, setOpen] = React.useState(false);
+      const [confirming, setConfirming] = React.useState(false);
+      const [acknowledged, setAcknowledged] = React.useState(false);
       const [pending, setPending] = React.useState(false);
-      // 拉读数：sessionId 变了才重拉。`alive` 防卸载后 setState。
+      const [notice, setNotice] = React.useState('');
+      // 拉读数：sessionId 变了才重拉。`alive` 防卸载后 setState（与旧药丸同一条）。
       React.useEffect(() => {
         if (!sessionId) { setState(null); return () => {}; }
         let alive = true;
@@ -758,40 +771,93 @@ window.__ModuleLoader__.load({
         });
         return () => { alive = false; };
       }, [sessionId]);
+      // 控制行里没有摆提示文本的位置（官方那排触发器都是纯胶囊），服务端的
+      // note/错误走触发器上方的轻量气泡，6 秒自清——失败绝不静默（旧药丸同纪律）。
+      React.useEffect(() => {
+        if (!notice) return () => {};
+        const t = setTimeout(() => setNotice(''), 6000);
+        return () => clearTimeout(t);
+      }, [notice]);
       if (!sessionId) return null;
-      const siteId = state && typeof state.siteId === 'string' ? state.siteId : null;
-      const calibrated = Boolean(state && state.calibrated);
-      const mode = state && (state.mode === 'on' || state.mode === 'off') ? state.mode : 'auto';
-      const label = { auto: '自动', on: '已开启', off: '已关闭' }[mode];
-      const disabled = pending || !state || !siteId || !calibrated;
-      const title = !state ? '正在读取…'
-        : !siteId ? '这个会话还没发过消息，无法确定落在哪个站点'
-          : !calibrated ? (siteName(siteId) + ' 尚未校准联网搜索开关（当前只有 DeepSeek 校准过）')
-            : '联网搜索：' + label + '（点击切换 自动 → 开启 → 关闭）\n实际点击发生在下一次发送前，由驱动回读网页开关确认';
-      /** 三态循环：auto → on → off → auto。服务端只认这三值。 */
-      const nextMode = mode === 'auto' ? 'on' : mode === 'on' ? 'off' : 'auto';
-      const onClick = () => {
-        if (disabled) return;
+      // 读取中不占座：站点还没读到，按判据 2（非 ds 不渲染）先不出现。
+      if (!state) return null;
+      const siteId = typeof state.siteId === 'string' ? state.siteId : null;
+      const calibrated = Boolean(state.calibrated);
+      // 判据 2：非 DeepSeek（= 站点未知或未校准）整枚不渲染。
+      if (!siteId || !calibrated) return null;
+      const mode = state.mode === 'on' || state.mode === 'off' ? state.mode : 'auto';
+      const label = { auto: '自动', on: '开启', off: '关闭' }[mode];
+      const write = (m) => {
         setPending(true);
         setNotice('');
-        apiSoft('composer-search', { sessionId, mode: nextMode }, 15000).then(r => {
+        apiSoft('composer-search', { sessionId, mode: m }, 15000).then(r => {
           setPending(false);
           if (!r.ok) { setNotice(r.error || '保存失败'); return; }
           setState(r.data);
           setNotice(r.data && r.data.note ? r.data.note : '');
         });
       };
-      return h('div', { className: 'hwb-searchwrap' },
-        h('button', {
-          type: 'button',
-          className: 'hwb-searchpill' + (mode === 'on' ? ' on' : mode === 'off' ? ' off' : ''),
-          disabled,
-          title,
-          'aria-label': '联网搜索：' + label,
-          'aria-pressed': mode === 'on',
-          onClick,
-        }, h('span', { className: 'hwb-searchpill-label' }, '联网搜索 · ' + label)),
-        notice ? h('span', { className: 'hwb-hint' }, notice) : null);
+      const choose = (id) => {
+        setOpen(false);
+        if (pending || id === mode) return;
+        if (id === 'on' && RiskConfirmation) {
+          setAcknowledged(false);
+          setConfirming(true);
+          return;
+        }
+        write(id);
+      };
+      const trigger = h('button', {
+        type: 'button',
+        className: 'hwb-modetrigger',
+        'aria-haspopup': 'menu',
+        'aria-expanded': open,
+        'aria-label': '联网搜索：' + label,
+        title: '联网搜索 · ' + label + '：' + ({
+          auto: '不动网页开关，跟随网页当前状态',
+          on: '下一次发送前点击网页的联网搜索开关并回读确认',
+          off: '下一次发送前确保网页的联网搜索开关是关的',
+        })[mode],
+        disabled: pending,
+        onClick: () => {
+          if (canMenu) { setOpen(v => !v); return; }
+          // 老宿主没有官方 Menu：点击退回药丸时代的三态循环（自动→开启→关闭）。
+          choose(mode === 'auto' ? 'on' : mode === 'on' ? 'off' : 'auto');
+        },
+      },
+        h('span', { className: 'hwb-modetrigger-icon', 'aria-hidden': true }, h(IconGlobe, { size: 14 })),
+        h('span', { className: 'hwb-modetrigger-label' }, '联网搜索 · ' + label),
+        h('span', { className: 'hwb-modechevron' + (open ? ' open' : ''), 'aria-hidden': true }, h(IconChevronDown, { size: 14 })));
+      return h('span', { className: 'hwb-modewrap' },
+        canMenu ? h(Menu, {
+          open, portal: true, side: 'top',
+          items: [
+            { id: 'auto', label: '自动' },
+            { id: 'on', label: '开启' },
+            { id: 'off', label: '关闭' },
+          ],
+          selectedId: mode,
+          onSelect: choose,
+          onClose: () => setOpen(false),
+          anchor: trigger,
+        }) : trigger,
+        notice ? h('span', { className: 'hwb-modenote', role: 'status' }, notice) : null,
+        confirming && RiskConfirmation ? h(RiskConfirmation, {
+          open: true,
+          title: '确认开启联网搜索？',
+          // 风险披露不压缩：这是用户「知道自己在多外发什么」的唯一依据。
+          // 0.22.4 只把重复的「与纯网页对话相比」并进一句，事实一条没少。
+          description: '开启后，桥会在下一次发送前点击网页的联网搜索开关并回读确认。你的问题与搜索内容会经站点与搜索引擎处理——比纯网页对话多一份外发。',
+          acknowledgeLabel: '我已了解风险，并愿意继续',
+          cancelLabel: '取消',
+          closeLabel: '关闭',
+          confirmLabel: '开启联网搜索',
+          acknowledged,
+          disabled: pending,
+          onAcknowledgedChange: setAcknowledged,
+          onCancel: () => { setAcknowledged(false); setConfirming(false); },
+          onConfirm: () => { setAcknowledged(false); setConfirming(false); write('on'); },
+        }) : null);
     }
 
     // ---- 本地工具调用的三件自绘资产（0.22.2）------------------------------------
@@ -823,11 +889,16 @@ window.__ModuleLoader__.load({
     h('circle', { cx: '12', cy: '16.6', r: '0.95', fill: 'currentColor' }));
 
     /**
-     * 开启本地工具调用的**确认弹窗**（0.22.2，用户原话「开启要弹窗提醒」）。
+     * 开启本地工具调用的**确认弹窗**（0.22.2；0.22.4 起降级为回落件）。
+     *
+     * 0.22.4 起，控制行的 ToolsSelect 优先走官方 `RiskConfirmation`（完全权限弹窗
+     * 同一颗，用户 2026-10-25 明令「一致UI和动画等表现」）。这颗自绘卡只在一个
+     * 场景下渲染：老宿主 primitives 没有 RiskConfirmation 导出。按 0.16.23 立的
+     * 规矩保留它而不是删掉——降级路径的确认语义必须完整，哪怕视觉旧一点。
      *
      * 复用任务板时代留下的 `.hwb-modal-*` 样式族（0.19.7 建的，任务板删除后样式
      * 仍在样式表里且没有其它使用者）——不新造一套弹窗视觉。createPortal 到
-     * document.body：dock 药丸的宿主容器带 transform 包含块，fixed 定位会被劫持
+     * document.body：宿主容器的 transform 包含块会劫持 fixed 定位
      *（WaitLine 面板 0.16.39 的同一坑），portal 出去是唯一稳妥落点。
      *
      * 文案口径（与服务端行为逐字对应，不许夸大也不许轻描淡写）：
@@ -862,21 +933,30 @@ window.__ModuleLoader__.load({
     }
 
     /**
-     * 会话界面 dock 上的「本地工具」药丸（0.22.2）。
+     * 输入框左下控制行的「本地工具」选择器（0.22.4；0.22.2 的 dock 药丸搬进控制行）。
      *
-     * 与 SearchToggle 同一座位（conversation.composer.dock）、同一套尺寸 token，
-     * 但它是**全局**开关：不依赖 sessionId（关闸/开闸作用于桥的一切后续轮次），
-     * 读数来自 GET settings，写入走 POST settings——与服务端归一化同源，前端不造
-     * 第二份判据。会话切换时重拉一次（同一颗 dock 会被不同会话复用，读数可能已被
-     * 设置页改过）。
+     * 与 SearchSelect 同一座位（conversation.input.left）、同一套官方触发器/菜单
+     * 形态（用户 2026-10-25 明令「都改为简短的、和完全权限那样的上下框选择模式」，
+     * 见 SearchSelect 头注释的三条判据）。
+     *
+     * 它仍是**全局**开关：不依赖 sessionId（关闸/开闸作用于桥的一切后续轮次），读数
+     * 来自 GET settings，写入走 POST settings——与服务端归一化同源，前端不造第二份
+     * 判据。会话切换时重拉一次（同一颗控制行会被不同会话复用，读数可能已被设置页
+     * 改过）。药丸时代的方向性闸门保留：开启（升险）必过确认——官方
+     * RiskConfirmation 在场就走它（完全权限弹窗同款），否则回落 ToolsEnableDialog；
+     * 关闭（降险）直接写。
      */
-    function ToolsToggle(owner) {
+    function ToolsSelect(owner) {
       const sessionId = useCurrentSessionId(owner);
       const [on, setOn] = React.useState(null);
       const [pending, setPending] = React.useState(false);
+      const [open, setOpen] = React.useState(false);
+      const [confirming, setConfirming] = React.useState(false);
+      const [acknowledged, setAcknowledged] = React.useState(false);
+      // 老宿主回落件（ToolsEnableDialog）的开合；官方 RiskConfirmation 在场时恒 false。
       const [dialog, setDialog] = React.useState(false);
-      // 失败读数（与 SearchToggle 同一套「读不到就说读不到」的纪律）：写入失败必须
-      // 在药丸旁边留一句人话，绝不静默——「看起来关了、实际没关」比报错更糟。
+      // 失败读数与 SearchSelect 同一纪律：写入失败必须在触发器上方留一句人话，
+      // 绝不静默——「看起来关了、实际没关」比报错更糟。
       const [notice, setNotice] = React.useState('');
       React.useEffect(() => {
         let alive = true;
@@ -884,30 +964,79 @@ window.__ModuleLoader__.load({
           .catch(() => { if (alive) setOn(false); });
         return () => { alive = false; };
       }, [sessionId]);
+      React.useEffect(() => {
+        if (!notice) return () => {};
+        const t = setTimeout(() => setNotice(''), 6000);
+        return () => clearTimeout(t);
+      }, [notice]);
       const apply = (v) => {
         setPending(true);
         setNotice('');
         api('settings', { toolsEnabled: v }).then(r => {
           setOn(r && r.toolsEnabled === true);
+          setConfirming(false);
           setDialog(false);
         }).catch(e => { setNotice(e.message || '保存失败'); })
           .then(() => setPending(false));
       };
+      const choose = (id) => {
+        setOpen(false);
+        if (pending || on === null) return;
+        if ((id === 'on') === Boolean(on)) return;
+        if (id === 'on') {
+          if (RiskConfirmation) { setAcknowledged(false); setConfirming(true); return; }
+          setDialog(true);
+          return;
+        }
+        apply(false);
+      };
       const label = on === null ? '读取中' : on ? '开' : '关';
-      const title = on === null ? '正在读取当前状态…'
-        : on ? '本地工具调用：已开启。点击关闭，回到纯网页会话（下一次发送起生效）'
-          : '本地工具调用：已关闭（默认，纯网页会话）。点击开启——会先弹出确认';
-      return h('div', { className: 'hwb-searchwrap' },
-        h('button', {
-          type: 'button',
-          className: 'hwb-searchpill hwb-toolspill' + (on ? ' on' : ''),
-          disabled: pending || on === null,
-          title,
-          'aria-label': '本地工具调用：' + label,
-          'aria-pressed': on === true,
-          onClick: () => { if (on) apply(false); else setDialog(true); },
-        }, h(IconToolsSwitch, { size: 14 }), h('span', { className: 'hwb-searchpill-label' }, '本地工具 · ' + label)),
-        notice ? h('span', { className: 'hwb-hint' }, notice) : null,
+      const trigger = h('button', {
+        type: 'button',
+        className: 'hwb-modetrigger',
+        'aria-haspopup': 'menu',
+        'aria-expanded': open,
+        'aria-label': '本地工具调用：' + label,
+        title: on === null ? '正在读取当前状态…'
+          : on ? '本地工具调用已开启：网页模型可提议调用本机工具，执行与逐次审批仍由 DSH 完成。选择「关闭」回到纯网页会话（下一次发送起生效）'
+            : '本地工具调用已关闭（默认，纯网页会话）。开启会先弹出安全确认',
+        disabled: pending || on === null,
+        onClick: () => {
+          if (canMenu) { setOpen(v => !v); return; }
+          // 老宿主没有官方 Menu：点击退回药丸时代的开合（开→直接关，关→过确认）。
+          choose(on ? 'off' : 'on');
+        },
+      },
+        h('span', { className: 'hwb-modetrigger-icon', 'aria-hidden': true }, h(IconToolsSwitch, { size: 14 })),
+        h('span', { className: 'hwb-modetrigger-label' }, '本地工具 · ' + label),
+        h('span', { className: 'hwb-modechevron' + (open ? ' open' : ''), 'aria-hidden': true }, h(IconChevronDown, { size: 14 })));
+      return h('span', { className: 'hwb-modewrap' },
+        canMenu ? h(Menu, {
+          open, portal: true, side: 'top',
+          items: [
+            { id: 'off', label: '关闭' },
+            { id: 'on', label: '开启' },
+          ],
+          selectedId: on ? 'on' : 'off',
+          onSelect: choose,
+          onClose: () => setOpen(false),
+          anchor: trigger,
+        }) : trigger,
+        notice ? h('span', { className: 'hwb-modenote', role: 'status' }, notice) : null,
+        confirming && RiskConfirmation ? h(RiskConfirmation, {
+          open: true,
+          title: '确认开启本地工具调用？',
+          description: '开启后，桥会在网页会话的首条消息里注入本地工具调用教学：网页模型将能提议调用你本机的工具（真正的执行与逐次审批仍由 DSH 的权限系统完成）；注入内容对站点可见，被站点识别为自动化的面会变宽。',
+          acknowledgeLabel: '我已了解风险，并愿意继续',
+          cancelLabel: '取消',
+          closeLabel: '关闭',
+          confirmLabel: '开启本地工具',
+          acknowledged,
+          disabled: pending,
+          onAcknowledgedChange: setAcknowledged,
+          onCancel: () => { setAcknowledged(false); setConfirming(false); },
+          onConfirm: () => { setAcknowledged(false); apply(true); },
+        }) : null,
         h(ToolsEnableDialog, { open: dialog, busy: pending, onConfirm: () => apply(true), onCancel: () => setDialog(false) }));
     }
 
@@ -2286,7 +2415,9 @@ window.__ModuleLoader__.load({
         build?.hash && h('p', { className: 'hwb-build' }, '构建指纹：' + build.hash + (build.version ? ' · v' + build.version : '')),
         // 0.19.x：原文写的是「用已登录的 Edge 网页」，那是驱动改造前的措辞——桥用的是
         // 自带的 Chromium（系统浏览器只是兜底），写 Edge 会让用户以为要另装一个。
-        h('p', { className: 'hwb-lead' }, '用已登录的网页驱动内容服务：右侧直接显示可操作的真实网页，模型生成与工具调用均以网页原生流程执行，与 API 调用同源。'),
+        // 0.22.4：说明句压到一行（用户口径：界面描述对齐官方「浏览会话工作区的文件」
+        // 那种量级，约 10–20 字）。能省的是修辞，不能省的是「右侧是真网页」这个事实。
+        h('p', { className: 'hwb-lead' }, '右侧是可操作的真实网页，模型与工具都走网页原生流程。'),
 
         // ---- 站点 tab 条（0.16.33，0.16.38 改为滚轮横向滚动）------------------
         //
@@ -3993,24 +4124,24 @@ window.__ModuleLoader__.load({
         ".hwb-brand{display:inline-flex;align-items:center;gap:8px;min-width:0}",
         ".hwb-brand-mark{display:inline-flex;align-items:center;justify-content:center;flex:none}",
         ".hwb-head-actions{display:inline-flex;align-items:center;gap:8px;flex:none;flex-wrap:wrap}",
-        ".hwb-version{font-size:12px;line-height:18px;color:var(--dsw-alias-label-secondary,inherit);font-variant-numeric:tabular-nums;white-space:nowrap}",
+        ".hwb-version{font-size:var(--dsh-content-font-size-secondary,13px);line-height:calc(18px + var(--dsh-content-font-delta-secondary,0px));color:var(--dsw-alias-label-secondary,inherit);font-variant-numeric:tabular-nums;white-space:nowrap}",
         // 0.19.56：更新按钮改成与右侧 GitHub 链接**同一个圆框**（用户原话：「按钮和
         // 右边的github一样圆框」）。数值逐项对齐 .hwb-repo-link（12px 字号 / 18px 行高 /
         // 2px 8px 内边距 / 12px 圆角 / .5px 边框），只保留「有新版时换主色底」这一处差异——
         // 那是「现在是主动作」的唯一视觉信号，形状本身两颗完全一致。
-        ".hwb-update-btn{font:inherit;font-size:12px;line-height:18px;padding:2px 8px;color:var(--dsw-alias-label-primary,inherit);background:var(--dsw-alias-bg-layer-1,transparent);border:.5px solid var(--dsw-alias-border-l3,#8885);border-radius:12px;cursor:pointer;white-space:nowrap;transition:background .12s ease,color .12s ease}",
+        ".hwb-update-btn{font:inherit;font-size:var(--dsh-content-font-size-secondary,13px);line-height:calc(18px + var(--dsh-content-font-delta-secondary,0px));padding:2px 8px;color:var(--dsw-alias-label-primary,inherit);background:var(--dsw-alias-bg-layer-1,transparent);border:.5px solid var(--dsw-alias-border-l3,#8885);border-radius:12px;cursor:pointer;white-space:nowrap;transition:background .12s ease,color .12s ease}",
         ".hwb-update-btn:disabled{opacity:.45;cursor:default}",
         // 「有新版」时才用主色底：常态是一颗安静的次级按钮，有更新才成为主动作。
         ".hwb-update-btn.primary{background:var(--dsw-alias-button-info-fill,#3b82f6);color:var(--dsw-alias-label-primary-foreground,#fff);border-color:transparent}",
         ".hwb-update-btn.primary:hover:not(:disabled){background:var(--dsw-alias-button-info-hover,#2f6fe4)}",
         // 重启提醒：装完必须重启才生效，因此这条**不能**是一条灰色小字。
-        ".hwb-update-notice{margin:6px 0 0;padding:8px 10px;border-radius:8px;font-size:12px;line-height:18px;max-width:100%;overflow-wrap:anywhere}",
+        ".hwb-update-notice{margin:6px 0 0;padding:8px 10px;border-radius:8px;font-size:var(--dsh-content-font-size-secondary,13px);line-height:calc(18px + var(--dsh-content-font-delta-secondary,0px));max-width:100%;overflow-wrap:anywhere}",
         ".hwb-update-notice.ok{color:var(--dsw-alias-label-primary,inherit);background:var(--dsw-alias-interactive-bg-hover,#8881);border:.5px solid var(--dsw-alias-state-success-primary,#2e7d32)}",
         ".hwb-update-notice.bad{color:var(--dsw-alias-state-error-primary,#93443e);background:var(--dsw-alias-interactive-bg-hover,#8881);border:.5px solid var(--dsw-alias-state-error-primary,#93443e)}",
-        ".hwb-repo-link{flex:none;font-size:12px;line-height:18px;color:var(--dsw-alias-label-secondary,#6b7280);text-decoration:none;padding:2px 8px;border:.5px solid var(--dsw-alias-border-l3,#8885);border-radius:12px;transition:background .12s ease,color .12s ease}",
+        ".hwb-repo-link{flex:none;font-size:var(--dsh-content-font-size-secondary,13px);line-height:calc(18px + var(--dsh-content-font-delta-secondary,0px));color:var(--dsw-alias-label-secondary,#6b7280);text-decoration:none;padding:2px 8px;border:.5px solid var(--dsw-alias-border-l3,#8885);border-radius:12px;transition:background .12s ease,color .12s ease}",
         ".hwb-repo-link:hover{color:var(--dsw-alias-label-primary,inherit);background:var(--dsw-alias-interactive-bg-hover,#8882)}",
         ".hwb-update-btn:hover:not(:disabled){color:var(--dsw-alias-label-primary,inherit);background:var(--dsw-alias-interactive-bg-hover,#8882)}",
-        ".hwb-lead{font-size:13px;line-height:22px;color:var(--dsw-alias-label-tertiary,#8a8f98);margin:0;max-width:100%;overflow-wrap:anywhere}",
+        ".hwb-lead{font-size:var(--dsh-content-font-size-secondary,13px);line-height:calc(22px + var(--dsh-content-font-delta-secondary,0px));color:var(--dsw-alias-label-tertiary,#8a8f98);margin:0;max-width:100%;overflow-wrap:anywhere}",
         ".hwb-build{font-size:11px;line-height:16px;color:var(--dsw-alias-label-caption,#9aa0a6);margin:-6px 0 0;font-variant-numeric:tabular-nums}",
         // ---- 0.14.9 去臃肿：按调研出来的 token 表收紧 --------------------
         // 用户原话：「做到简洁高效美观，而不是现在的臃肿」。数值不是拍脑袋，
@@ -4078,7 +4209,7 @@ window.__ModuleLoader__.load({
         // `overscroll-behavior-x:contain`（同一条的用户第二问）：见下面滚轮监听的说明。
         ".hwb-settings-tabs{display:flex;gap:4px;align-items:center;flex-wrap:nowrap;overflow-x:auto;overflow-y:hidden;scrollbar-width:none;overscroll-behavior-x:contain;padding-bottom:10px;border-bottom:.5px solid var(--dsw-alias-border-l2,#e5e7eb);margin:4px 0 12px}",
         ".hwb-settings-tabs::-webkit-scrollbar{display:none;width:0;height:0}",
-        ".hwb-settings-tab{flex:none;border:none;background:none;font:inherit;font-size:13px;line-height:20px;color:var(--dsw-alias-label-secondary,#6b7280);padding:5px 12px;border-radius:999px;cursor:pointer;white-space:nowrap;display:inline-flex;align-items:center;gap:6px;transition:background .12s ease,color .12s ease}",
+        ".hwb-settings-tab{flex:none;border:none;background:none;font:inherit;font-size:var(--dsh-content-font-size-secondary,13px);line-height:calc(20px + var(--dsh-content-font-delta-secondary,0px));color:var(--dsw-alias-label-secondary,#6b7280);padding:5px 12px;border-radius:999px;cursor:pointer;white-space:nowrap;display:inline-flex;align-items:center;gap:6px;transition:background .12s ease,color .12s ease}",
         ".hwb-settings-tab:hover{background:var(--dsw-alias-interactive-bg-hover,#8882);color:var(--dsw-alias-label-primary,inherit)}",
         ".hwb-settings-tab.on{background:var(--dsw-alias-interactive-bg-active,#8883);color:var(--dsw-alias-label-primary,inherit);font-weight:600}",
         ".hwb-settings-tab-count{font-size:11px;line-height:16px;padding:0 6px;border-radius:8px;border:.5px solid var(--dsw-alias-border-l3,#8885);color:var(--dsw-alias-label-tertiary,#8a8f98);font-weight:400}",
@@ -4089,7 +4220,7 @@ window.__ModuleLoader__.load({
         // 分隔靠间距：行间距 8px（§4.4）取代原来的 1px 底线。
         // gap 同时承担「分组内行距」，因此这里用 row-gap 让相邻两行分开。
         ".hwb-row{display:flex;align-items:flex-start;gap:16px;flex-wrap:wrap;padding:8px 0}",
-        ".hwb-row-label{flex:0 0 96px;min-width:96px;max-width:100%;font-size:13px;line-height:20px;padding-top:6px;color:var(--dsw-alias-label-secondary,inherit);overflow-wrap:anywhere}",
+        ".hwb-row-label{flex:0 0 96px;min-width:96px;max-width:100%;font-size:var(--dsh-content-font-size-secondary,13px);line-height:calc(20px + var(--dsh-content-font-delta-secondary,0px));padding-top:6px;color:var(--dsw-alias-label-secondary,inherit);overflow-wrap:anywhere}",
         ".hwb-row-main{flex:1;min-width:240px;display:flex;align-items:center;gap:8px;flex-wrap:wrap}",
         ".hwb-row button,.hwb-settings button{height:32px;padding:0 14px;font:inherit;font-size:13px;line-height:30px;color:var(--dsw-alias-label-primary,inherit);background:var(--dsw-alias-bg-layer-1,transparent);border:.5px solid var(--dsw-alias-border-l3,#8885);border-radius:12px;cursor:pointer;transition:background .12s ease}",
         ".hwb-row button:hover:not(:disabled),.hwb-settings button:hover:not(:disabled){background:var(--dsw-alias-interactive-bg-hover,#8882)}",
@@ -4122,19 +4253,19 @@ window.__ModuleLoader__.load({
         // 一句长报错（如带完整路径的 JSON）会整行撑出卡片右缘。`overflow-wrap:anywhere`
         // 而不是 `word-break:break-all`：前者优先在词边界断，只在**没有可断点**时才硬断
         // （Windows 路径、JSON、URL 正是那种没有空格的长串），可读性更好。
-        ".hwb-hint{font-size:12px;line-height:18px;color:var(--dsw-alias-label-tertiary,#8a8f98);margin:4px 0 0;min-width:0;max-width:100%;overflow-wrap:anywhere}",
+        ".hwb-hint{font-size:var(--dsh-content-font-size-secondary,13px);line-height:calc(18px + var(--dsh-content-font-delta-secondary,0px));color:var(--dsw-alias-label-tertiary,#8a8f98);margin:4px 0 0;min-width:0;max-width:100%;overflow-wrap:anywhere}",
         ".hwb-hint.indent{margin:6px 0 8px}",
         ".hwb-hint.ok{color:var(--dsw-alias-state-success-primary,#2e7d32)}",
         ".hwb-hint.bad{color:var(--dsw-alias-state-error-primary,#93443e)}",
-        ".hwb-consent{display:flex;align-items:center;gap:8px;font-size:13px}",
+        ".hwb-consent{display:flex;align-items:center;gap:8px;font-size:var(--dsh-content-font-size-secondary,13px)}",
         ".hwb-sites{display:flex;flex-direction:column;gap:8px}",
         // 同一条「删线，用间距」：账户块之间靠 8px 间距（由 .hwb-sites 的 gap 提供）
         // 分开，不再画 1px 底线。
         ".hwb-site-block{padding:0}",
         ".hwb-site-row{display:flex;align-items:center;gap:12px;padding:4px 0;flex-wrap:wrap}",
         ".hwb-site-row.busy{opacity:.55}",
-        ".hwb-site-identity{flex:1;display:inline-flex;align-items:center;gap:8px;min-width:140px;font-size:13px}",
-        ".hwb-site-name{font-size:13px;line-height:20px;color:var(--dsw-alias-label-primary,inherit);max-width:100%;overflow-wrap:anywhere}",
+        ".hwb-site-identity{flex:1;display:inline-flex;align-items:center;gap:8px;min-width:140px;font-size:var(--dsh-content-font-size-secondary,13px)}",
+        ".hwb-site-name{font-size:var(--dsh-content-font-size-secondary,13px);line-height:calc(20px + var(--dsh-content-font-delta-secondary,0px));color:var(--dsw-alias-label-primary,inherit);max-width:100%;overflow-wrap:anywhere}",
         ".hwb-row-actions{display:inline-flex;align-items:center;gap:6px;margin-left:auto;flex-wrap:wrap}",
         ".hwb-row-actions button{height:28px;line-height:26px;padding:0 12px;font-size:12px;border-radius:14px}",
         // 破坏性动作（目前的唯一一处是账户行的「删除」，0.19.59）：只把**文字颜色**
@@ -4186,7 +4317,7 @@ window.__ModuleLoader__.load({
         // 徽章被用户要求改成标题行右上角的**三色圆点**（.hwb-dot.ok/.warn/.bad）。
         // 留着规则而调用点已删 = 死 CSS，下一个人会以为还能从某处渲染出来。
         ".hwb-metrics{display:flex;flex-direction:column;gap:6px;width:100%}",
-        ".hwb-metrics-head{font-size:12px;line-height:18px;color:var(--dsw-alias-label-tertiary,#8a8f98);margin-bottom:2px}",
+        ".hwb-metrics-head{font-size:var(--dsh-content-font-size-secondary,13px);line-height:calc(18px + var(--dsh-content-font-delta-secondary,0px));color:var(--dsw-alias-label-tertiary,#8a8f98);margin-bottom:2px}",
         ".hwb-badge{display:inline-block;font-size:11px;line-height:16px;padding:0 8px;margin-right:6px;border-radius:8px;border:.5px solid var(--dsw-alias-border-l3,#8885);color:var(--dsw-alias-label-secondary,inherit)}",
         ".hwb-badge.measured{color:var(--dsw-alias-state-success-primary,#2e7d32);border-color:var(--dsw-alias-state-success-primary,#2e7d32)}",
         // ---- 等待总时长统计区（0.16.39）----------------------------------------
@@ -4198,13 +4329,13 @@ window.__ModuleLoader__.load({
         ".hwb-stat-cols{display:flex;gap:12px;flex-wrap:wrap}",
         ".hwb-stat{flex:1 1 200px;min-width:0;box-sizing:border-box;padding:10px 12px;border-radius:12px;border:.5px solid var(--dsw-alias-border-l3,#8885);background:var(--dsw-alias-bg-layer-1,transparent)}",
         ".hwb-stat.live{background:var(--dsw-alias-interactive-bg-hover,#8881)}",
-        ".hwb-stat-head{font-size:12px;line-height:18px;margin-bottom:6px;color:var(--dsw-alias-label-secondary,inherit);font-weight:500}",
+        ".hwb-stat-head{font-size:var(--dsh-content-font-size-secondary,13px);line-height:calc(18px + var(--dsh-content-font-delta-secondary,0px));margin-bottom:6px;color:var(--dsw-alias-label-secondary,inherit);font-weight:500}",
         ".hwb-stat-grid{display:grid;grid-template-columns:minmax(76px,auto) minmax(0,1fr);gap:6px 16px;margin:0}",
         ".hwb-stat-row{display:contents}",
         ".hwb-stat-grid dt,.hwb-stat-grid dd{min-width:0;margin:0}",
-        ".hwb-stat-grid dt{font-size:12px;line-height:18px;color:var(--dsw-alias-label-tertiary,#8a8f98)}",
-        ".hwb-stat-grid dd{font-size:12px;line-height:18px;color:var(--dsw-alias-label-secondary,inherit);font-variant-numeric:tabular-nums;text-align:right}",
-        ".hwb-stat-empty{font-size:12px;line-height:18px;margin:0;color:var(--dsw-alias-label-tertiary,#8a8f98)}",
+        ".hwb-stat-grid dt{font-size:var(--dsh-content-font-size-secondary,13px);line-height:calc(18px + var(--dsh-content-font-delta-secondary,0px));color:var(--dsw-alias-label-tertiary,#8a8f98)}",
+        ".hwb-stat-grid dd{font-size:var(--dsh-content-font-size-secondary,13px);line-height:calc(18px + var(--dsh-content-font-delta-secondary,0px));color:var(--dsw-alias-label-secondary,inherit);font-variant-numeric:tabular-nums;text-align:right}",
+        ".hwb-stat-empty{font-size:var(--dsh-content-font-size-secondary,13px);line-height:calc(18px + var(--dsh-content-font-delta-secondary,0px));margin:0;color:var(--dsw-alias-label-tertiary,#8a8f98)}",
         ".hwb-bar-row{display:flex;align-items:center;gap:12px}",
         // 输入框底下的等待药丸（0.15.11）。
         //
@@ -4241,18 +4372,35 @@ window.__ModuleLoader__.load({
         ".hwb-waitpill:hover,.hwb-waitpill[aria-expanded=true]{background:var(--dsw-alias-interactive-bg-hover,#8882);color:var(--dsw-alias-label-secondary,inherit)}",
         ".hwb-waitpill:focus-visible{outline:2px solid var(--dsw-alias-brand-primary,#3b82f6);outline-offset:1px}",
         ".hwb-waitpill svg{flex:none;width:14px;height:14px}",
-        // 会话界面的「联网搜索」开关（0.19.97）：与官方药丸同排同高（dock 行的直接子项）。
-        // 尺寸/字号取官方 token，理由与 .hwb-waitpill 相同（写死 px 会在用户改字号时不缩放）。
-        ".hwb-searchwrap{display:inline-flex;align-items:center;gap:6px;min-width:0;max-width:100%;flex:0 1 auto;font-size:var(--dsh-content-font-size-secondary,13px)}",
-        ".hwb-searchpill{box-sizing:border-box;max-width:100%;display:inline-flex;align-items:center;gap:6px;padding:1px 8px;font:inherit;white-space:nowrap;color:var(--dsw-alias-label-tertiary,#8a8f98);background:0 0;border:.5px solid var(--dsw-alias-border-l3,#8885);border-radius:24px;cursor:pointer;transition:background .12s ease,color .12s ease,border-color .12s ease}",
-        ".hwb-searchpill:hover:not(:disabled){background:var(--dsw-alias-interactive-bg-hover,#8882);color:var(--dsw-alias-label-secondary,inherit)}",
-        ".hwb-searchpill:focus-visible{outline:2px solid var(--dsw-alias-brand-primary,#3b82f6);outline-offset:1px}",
-        ".hwb-searchpill:disabled{opacity:.55;cursor:not-allowed}",
-        ".hwb-searchpill.on{color:var(--dsw-alias-brand-primary,#3b82f6);border-color:var(--dsw-alias-brand-primary,#3b82f6);background:var(--dsw-alias-interactive-bg-hover,#8882)}",
-        ".hwb-searchpill-label{min-width:0;overflow:hidden;text-overflow:ellipsis}",
-        // 本地工具药丸（0.22.2）：与联网搜索药丸同一座位、同一套 token——
-        // .hwb-searchpill 的全部规则都作用于它，.hwb-toolspill 只补图标与环距。
-        ".hwb-toolspill svg{flex:none}",
+        // 输入框左下控制行的两枚模式选择器（0.22.4）：联网搜索 + 本地工具。
+        //
+        // 触发器逐项抄官方 PermissionSelect.module.css 的 .trigger（取证于
+        // dsh-client-ui-permission-presets，即「完全权限」那颗选择器）：
+        //   display/align/gap 4 / height 28 / padding 0 4px 0 8px / border:none /
+        //   radius 24 / transparent 底 / label-secondary / weight 500 / hover 用
+        //   interactive-bg-hover / focus-visible 是 box-shadow 0 0 0 2px border-l3
+        //   （官方同款，不是 outline）/ disabled 用 label-dimmed。
+        // 字号/行高/高度走官方 content-font token（本文件 0.16.21 起的既定纪律，
+        // 写死 px 在用户改「内容字号」时不缩放，同一行会一大一小）。
+        // chevron 的 120ms 旋转与官方 .chevron/.chevronOpen 逐字相同。
+        ".hwb-modewrap{position:relative;display:inline-flex;align-items:center;min-width:0;max-width:220px;flex:0 1 auto}",
+        ".hwb-modetrigger{box-sizing:border-box;display:inline-flex;align-items:center;gap:4px;min-width:0;max-width:220px;height:calc(28px + var(--dsh-content-font-delta,0px));padding:0 4px 0 8px;border:none;border-radius:24px;outline:none;background:transparent;color:var(--dsw-alias-label-secondary,inherit);font-family:inherit;font-size:var(--dsh-content-font-size-secondary,13px);line-height:calc(20px + var(--dsh-content-font-delta-secondary,0px));font-weight:500;white-space:nowrap;cursor:pointer;transition:background .12s ease}",
+        ".hwb-modetrigger:hover:not(:disabled){background:var(--dsw-alias-interactive-bg-hover,#8882)}",
+        ".hwb-modetrigger:focus-visible{box-shadow:0 0 0 2px var(--dsw-alias-border-l3,#8885)}",
+        ".hwb-modetrigger:disabled{color:var(--dsw-alias-label-dimmed,var(--dsw-alias-label-tertiary,#8a8f98));cursor:default}",
+        ".hwb-modetrigger-icon{display:inline-flex;flex:0 0 auto}",
+        ".hwb-modetrigger-icon svg{width:14px;height:14px}",
+        ".hwb-modetrigger-label{min-width:0;overflow:hidden;text-overflow:ellipsis}",
+        ".hwb-modechevron{display:inline-flex;flex:0 0 auto;color:var(--dsw-alias-label-caption,#8a8f98);transition:transform .12s ease}",
+        ".hwb-modechevron.open{transform:rotate(180deg)}",
+        // 窄卡片收缩（官方 PermissionSelect 的 @container 460px 同款判据）：行宽不够时
+        // 触发器收成 icon+chevron，label 收起。.row 本身是官方的匿名 size container，
+        // 这里的匿名 @container 因此落在它身上——与官方那条同一容器、同一断点。
+        "@container (max-width:460px){.hwb-modetrigger:has(.hwb-modetrigger-icon) .hwb-modetrigger-label{display:none}}",
+        // 控制行没有摆提示文本的座位（官方那排都是纯胶囊）。写入后的服务端 note 与
+        // 失败原因走触发器上方的轻量气泡：绝对定位（不占行宽、不推挤官方控件），
+        // 底色/糊化/阴影用官方菜单面 token，6 秒自清（组件内计时）。
+        ".hwb-modenote{position:absolute;bottom:calc(100% + 6px);left:0;z-index:1200;max-width:280px;box-sizing:border-box;padding:4px 10px;border-radius:8px;background:var(--dsw-specific-menu,#f8f9fa);backdrop-filter:var(--dsw-menu-backdrop-filter,none);--dsw-elevation-stroke-color:var(--dsw-alias-border-l1,#8883);box-shadow:var(--dsw-elevation-soft,0 2px 8px rgba(0,0,0,.12));color:var(--dsw-alias-label-secondary,inherit);font-size:var(--dsh-content-font-size-secondary,12px);line-height:1.5;white-space:normal;pointer-events:none}",
         // 工具总闸开关（0.22.2）：36×20 轨道 + 14px 滑块；只做颜色/位移两类 0.12s
         // 过渡，无其它动画。色值全部走官方 alias 变量，深浅主题自动跟随。
         ".hwb-switch{position:relative;box-sizing:border-box;width:36px;height:20px;flex:none;padding:0;border-radius:10px;border:.5px solid var(--dsw-alias-border-l3,#8885);background:var(--dsw-alias-interactive-bg-hover,#8882);cursor:pointer;transition:background .12s ease,border-color .12s ease}",
@@ -4318,12 +4466,9 @@ window.__ModuleLoader__.load({
         ".hwb-bar-fill{display:block;height:100%;border-radius:4px;background:var(--dsw-alias-label-tertiary,#8a8f98);transition:width .2s ease}",
         ".hwb-bar-fill.ok{background:var(--dsw-alias-state-success-primary,#2e7d32)}",
         ".hwb-bar-value{flex:0 0 148px;font-size:12px;text-align:right;font-variant-numeric:tabular-nums;color:var(--dsw-alias-label-secondary,inherit)}",
-        // 首轮提示词面板：0.14.0 起**默认渲染**（不再是 <details>），因此 pre
-        // 的样式直接挂在容器上，不依赖 summary 展开态。
-        ".hwb-preset{border-top:1px solid var(--dsw-alias-border-l3,#8883);padding:8px 0}",
-        ".hwb-preset summary{cursor:pointer;font-size:13px;color:var(--dsw-alias-label-secondary,inherit)}",
-        ".hwb-preset pre,.hwb-import pre{max-height:320px;overflow:auto;white-space:pre-wrap;word-break:break-word;font-size:12px;line-height:1.55;background:var(--dsw-alias-interactive-bg-hover,#8881);border-radius:8px;padding:10px;margin:0}",
-        // 全局指令编辑区 / 首轮提示词面板的容器
+        // 全局指令编辑区 / 首轮提示词面板的容器（0.22.4 删掉 `.hwb-preset`：
+        // 那个 <details> 容器已随任务板一起没了，只剩 `.hwb-import` 在用这条 pre 样式）。
+        ".hwb-import pre{max-height:320px;overflow:auto;white-space:pre-wrap;word-break:break-word;font-size:12px;line-height:1.55;background:var(--dsw-alias-interactive-bg-hover,#8881);border-radius:8px;padding:10px;margin:0}",
         ".hwb-import{display:flex;flex-direction:column;gap:8px;padding:8px 0}",
         // 0.16.25 首轮提示词：按网站逐行。每行 = 网站名 + 协议下拉 + 「实际使用」标注，
         // 完整模板折进 details——十个站点各铺一份全文会把设置页淹掉。
@@ -4332,8 +4477,8 @@ window.__ModuleLoader__.load({
         // 圆角/边框/字号沿用 .hwb-card 的 token 档位，不引第二个视觉体系。
         ".hwb-site-prompt{display:flex;flex-direction:column;gap:6px;border:.5px solid var(--dsw-alias-border-l4,#8884);border-radius:12px;padding:8px 10px}",
         ".hwb-site-prompt-head{display:flex;align-items:baseline;gap:8px;flex-wrap:wrap}",
-        ".hwb-site-prompt-name{font-size:13px;line-height:20px;color:var(--dsw-alias-label-primary,inherit);max-width:100%;overflow-wrap:anywhere}",
-        ".hwb-site-prompt-variant{font-size:12px;line-height:18px;color:var(--dsw-alias-label-tertiary,#8a8f98);max-width:100%;overflow-wrap:anywhere}",
+        ".hwb-site-prompt-name{font-size:var(--dsh-content-font-size-secondary,13px);line-height:calc(20px + var(--dsh-content-font-delta-secondary,0px));color:var(--dsw-alias-label-primary,inherit);max-width:100%;overflow-wrap:anywhere}",
+        ".hwb-site-prompt-variant{font-size:var(--dsh-content-font-size-secondary,13px);line-height:calc(18px + var(--dsh-content-font-delta-secondary,0px));color:var(--dsw-alias-label-tertiary,#8a8f98);max-width:100%;overflow-wrap:anywhere}",
         ".hwb-site-prompt-pathrow{display:flex;align-items:center;gap:8px;min-width:0}",
         // 0.19.31：路径与「查看」同一行 —— 路径**可伸缩**（flex:1 1 auto + min-width:0
         // 才能被压缩，`white-space:nowrap` + `text-overflow:ellipsis` 才会真的出省略号），
@@ -4351,7 +4496,7 @@ window.__ModuleLoader__.load({
         ".hwb-filepath-open:hover{background:var(--dsw-alias-interactive-bg-hover,#8882)}",
         ".hwb-filepath-open:focus-visible{outline:2px solid var(--dsw-alias-brand-primary,#3b82f6);outline-offset:1px}",
         ".hwb-site-prompt details{margin-top:0}",
-        ".hwb-site-prompt summary{cursor:pointer;font-size:12px;line-height:18px;color:var(--dsw-alias-label-secondary,inherit)}",
+        ".hwb-site-prompt summary{cursor:pointer;font-size:var(--dsh-content-font-size-secondary,13px);line-height:calc(18px + var(--dsh-content-font-delta-secondary,0px));color:var(--dsw-alias-label-secondary,inherit)}",
         ".hwb-site-prompt pre{max-height:240px;margin-top:6px}",
         // 0.19.31（用户 2026-09-27）：「…让增量也通过上面一样的框展示，然后两框注意间隔」。
         // 「框」本身复用 `.hwb-import pre`（两块正文都是 <pre>，不另立一套样式）；这里只
@@ -4382,8 +4527,8 @@ window.__ModuleLoader__.load({
         ".hwb-tab-title-glyph{display:inline-flex;align-items:center;justify-content:center;flex:none}",
         ".hwb-tab-title-text{min-width:0;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}",
         ".hwb-toolbar-id{display:flex;align-items:center;gap:6px;min-width:0;flex:1}",
-        ".hwb-toolbar-name{font-size:13px;line-height:20px;color:var(--dsw-alias-label-primary,inherit);white-space:nowrap;overflow:hidden;text-overflow:ellipsis}",
-        ".hwb-toolbar-state{font-size:12px;line-height:18px;color:var(--dsw-alias-label-tertiary,#8a8f98);white-space:nowrap;flex:none}",
+        ".hwb-toolbar-name{font-size:var(--dsh-content-font-size-secondary,13px);line-height:calc(20px + var(--dsh-content-font-delta-secondary,0px));color:var(--dsw-alias-label-primary,inherit);white-space:nowrap;overflow:hidden;text-overflow:ellipsis}",
+        ".hwb-toolbar-state{font-size:var(--dsh-content-font-size-secondary,13px);line-height:calc(18px + var(--dsh-content-font-delta-secondary,0px));color:var(--dsw-alias-label-tertiary,#8a8f98);white-space:nowrap;flex:none}",
         ".hwb-toolbar-actions{flex:none;display:inline-flex;align-items:center;gap:2px}",
         // ---- 站点标签条样式：**0.16.36 再删**（用户要求去掉面板内那行）------
         //
@@ -4468,7 +4613,13 @@ window.__ModuleLoader__.load({
         ".hwb-site-card{box-sizing:border-box;min-width:0;border:.5px solid var(--dsw-alias-border-l4,#8884);background:var(--dsw-alias-bg-layer-1,#fff);border-radius:24px;align-items:stretch;width:100%;display:flex;overflow:hidden}",
         ".hwb-site-main{text-align:left;border-radius:24px 0 0 24px;flex:1;justify-content:flex-start;gap:14px;min-width:0;height:auto;min-height:56px;padding:14px 20px}",
         ".hwb-site-text{flex-direction:column;gap:3px;min-width:0;display:flex}",
-        ".hwb-site-title{color:var(--dsw-alias-label-primary,inherit);white-space:nowrap;text-overflow:ellipsis;font-size:15px;line-height:1.4;overflow:hidden}",
+        // 0.22.4：标题字号 15px → 官方的 **14px**。
+        // 出处是 `ui-sidebar-terminal/src/client/TerminalGuide.module.css:5`
+        // （`.title{font-size:14px}` / `.description{font-size:13px}`）。
+        // 本仓库此前写的是 15px 并在测试里断言「官方的 15px」——**那个数字从未在
+        // 官方包里出现过**，是照抄时把 14 记成了 15，护栏又把错值钉住。这是本轮
+        // 审计第二条「文档/护栏说官方如此、实际官方不是」的实证。
+        ".hwb-site-title{color:var(--dsw-alias-label-primary,inherit);white-space:nowrap;text-overflow:ellipsis;font-size:14px;line-height:1.4;overflow:hidden}",
         ".hwb-site-desc{color:var(--dsw-alias-label-caption,var(--dsw-alias-label-tertiary,#8a8f98));white-space:nowrap;text-overflow:ellipsis;font-size:13px;line-height:1.4;overflow:hidden}",
         ".hwb-site-trigger{border-radius:0 24px 24px 0;flex:none;align-self:stretch;width:44px;height:auto;padding:0}",
         // 账号下拉里的头像与回落标记（0.19.4）。尺寸取官方 Menu 的 leading icon 档
@@ -4529,11 +4680,9 @@ window.__ModuleLoader__.load({
         ".hwb-error p,.hwb-guide p{font-size:12px;line-height:1.7;margin:0;color:var(--dsw-alias-label-tertiary,#8a8f98);max-width:100%;overflow-wrap:anywhere}",
         ".hwb-retry{height:30px;padding:0 14px;font:inherit;font-size:12px;color:var(--dsw-alias-label-primary,inherit);background:var(--dsw-alias-bg-layer-1,transparent);border:.5px solid var(--dsw-alias-border-l3,#8885);border-radius:15px;cursor:pointer}",
         ".hwb-retry:hover{background:var(--dsw-alias-interactive-bg-hover,#8882)}",
-        ".hwb-corner-btn{width:28px;height:28px;display:grid;place-items:center;color:var(--dsw-alias-label-secondary,inherit);background:transparent;border:.5px solid var(--dsw-alias-border-l4,#8884);border-radius:7px;cursor:pointer;padding:0}",
-        ".hwb-corner-btn:hover{background:var(--dsw-alias-interactive-bg-hover,#8882)}",
         // 标签动作菜单项（slot sidebar.right.tab.menu.item）。DSH 的菜单自带
         // 容器与关闭逻辑，这里只负责一行可点文本，样式与宿主菜单项对齐。
-        ".hwb-menu-item{display:block;width:100%;padding:6px 10px;font:inherit;font-size:13px;line-height:20px;text-align:left;color:var(--dsw-alias-label-primary,inherit);background:transparent;border:0;border-radius:8px;cursor:pointer}",
+        ".hwb-menu-item{display:block;width:100%;padding:6px 10px;font:inherit;font-size:var(--dsh-content-font-size-secondary,13px);line-height:calc(20px + var(--dsh-content-font-delta-secondary,0px));text-align:left;color:var(--dsw-alias-label-primary,inherit);background:transparent;border:0;border-radius:8px;cursor:pointer}",
         ".hwb-menu-item:hover:not(:disabled){background:var(--dsw-alias-interactive-bg-hover,#8882)}",
         ".hwb-menu-item:disabled{color:var(--dsw-alias-label-dimmed,#aaa);cursor:default}",
         // ---- 面板类名（0.15.12）--------------------------------------------
@@ -4547,33 +4696,13 @@ window.__ModuleLoader__.load({
         //   • 删线用间距（§2「spacing creates logical sections without lines」）：
         //     分组之间只有 16px 间距，没有分隔线。
         //
-        // 任务板与设置页花名册共用一套类名，因为它们的信息结构相同
-        //（摘要行 + 若干分组 + 若干行），差别只在数据来源。两套类名会让
-        //「任务板的行高比花名册大一像素」这类漂移永远没人发现。
-        //（0.19.0：原先还有第三个消费者「Team 面板」，已按用户要求删除。）
-        ".hwb-panel{display:flex;flex-direction:column;gap:16px;padding:12px 12px 16px;color:inherit;font-size:13px;line-height:20px}",
-        ".hwb-panel-summary{display:flex;flex-wrap:wrap;align-items:center;gap:8px}",
-        ".hwb-panel-stat{font-size:12px;line-height:18px;padding:1px 8px;border-radius:9px;border:.5px solid var(--dsw-alias-border-l3,#8885);color:var(--dsw-alias-label-secondary,inherit);font-variant-numeric:tabular-nums;white-space:nowrap}",
-        ".hwb-panel-stat.ok{color:var(--dsw-alias-state-success-primary,#2e7d32);border-color:var(--dsw-alias-state-success-primary,#2e7d32)}",
-        ".hwb-panel-stat.bad{color:var(--dsw-alias-state-error-primary,#93443e);border-color:var(--dsw-alias-state-error-primary,#93443e)}",
-        ".hwb-panel-group{display:flex;flex-direction:column;gap:4px}",
-        ".hwb-panel-head{font-size:12px;line-height:18px;margin:0 0 4px;color:var(--dsw-alias-label-tertiary,#8a8f98);max-width:100%;overflow-wrap:anywhere}",
-        ".hwb-panel-head.bad{color:var(--dsw-alias-state-error-primary,#93443e)}",
-        // 行：状态点 + 标题 + 若干小标签 + 状态词。
-        // 标题 flex:1 且允许省略号——任务标题可能很长，而右侧的状态/归属必须
-        // 永远可见（那些才是「能不能开工」的判据，不能因为标题长就被挤掉）。
-        ".hwb-panel-row{display:flex;align-items:center;gap:8px;min-height:24px}",
-        ".hwb-panel-title{flex:1;min-width:0;color:var(--dsw-alias-label-primary,inherit);white-space:nowrap;overflow:hidden;text-overflow:ellipsis}",
-        ".hwb-panel-meta{font-size:12px;line-height:18px;flex:none;max-width:40%;color:var(--dsw-alias-label-tertiary,#8a8f98);white-space:nowrap;overflow:hidden;text-overflow:ellipsis}",
-        ".hwb-panel-state{font-size:12px;line-height:18px;flex:none;color:var(--dsw-alias-label-secondary,inherit)}",
-        ".hwb-panel .hwb-hint.bad{color:var(--dsw-alias-state-error-primary,#93443e)}",
-        // 小标签（角色 / 归属 / 任务数 / 写范围告警）：任务板自己的行内小标签，
-        // 独立命名而不是跨面板复用——复用会让两处样式互相牵制。
-        ".hwb-chip{font-size:12px;line-height:18px;padding:0 8px;border-radius:9px;flex:none;white-space:nowrap;color:var(--dsw-alias-label-secondary,inherit);border:.5px solid var(--dsw-alias-border-l3,#8885)}",
-        ".hwb-chip.warn{color:var(--dsw-alias-state-error-primary,#93443e);border-color:var(--dsw-alias-state-error-primary,#93443e)}",
-        // 空态/加载态：与官方 guide 卡片同一套措辞位置（顶部对齐、不要垂直居中——
-        // 面板常常是窄条，垂直居中的空态会飘在中间显得像加载失败）。
-        ".hwb-panel>p.hwb-hint{margin:0}",
+        // 0.22.4：这一族原本服务「任务板 + 设置页花名册」两个消费者，任务板在
+        // 0.22.0 已整块删除，花名册卡也在更早的版本撤掉。留下这条 `.hwb-panel`
+        // 前缀的 hint 规则没有消费者，一并删除——**死规则不会报错，只会让下一个
+        // 改样式的人把时间花在它上面**（上面的 121 行 CSS 就是这么积起来的）。
+        // 规则删除后 `.hwb-hint.bad` 仍有通用形态（见 `.hwb-hint` 那一组），
+        // 报错色不依赖这里的限定前缀。
+        //
         // 左栏入口切过来的主列页面（0.16.0）。滚动与页面内边距归**容器**，
         // 面板内部继续用 .hwb-panel 那一套——同一个语义只有一份排版。
         //
@@ -4600,221 +4729,46 @@ window.__ModuleLoader__.load({
         // 容器自身仍保留 flex:1;min-height:0（中央列在新版官方里是列向 flex，
         // 见 AppFrame 的 CenterColumn，上面那段注释已说明为什么不能写 height:100%）；
         // 这里只是把**内层排版**换成官方 page 那一套。
-        ".hwb-main{flex:1;min-height:0;box-sizing:border-box;overflow:auto;display:flex;flex-direction:column;align-items:center;gap:32px;padding:28px clamp(24px,4vw,48px) 48px}",
-        ".hwb-main>*{width:100%;max-width:960px}",
-        ".hwb-main-head{margin:0;font-size:20px;font-weight:500;line-height:28px;color:var(--dsw-alias-label-primary,inherit)}",
-        // 页面内边距归 .hwb-main（官方 page 也是这么分的），面板自己那圈内边距
-        // 在这里就是重复留白。.hwb-panel 本身**不改**——它同时挂在右栏窄条与
-        // 设置页下，那两处的内边距是对的，动了会让它们一起漂移。
-        ".hwb-main>.hwb-panel{padding:0}",
-        // ── 任务看板（Kanban）与 Notion 式卡片详情样式 ──
-        ".hwb-taskboard-container{display:flex;flex-direction:column;gap:16px;width:100%}",
-        ".hwb-tb-toolbar{display:flex;align-items:center;justify-content:space-between;flex-wrap:wrap;gap:12px;padding:8px 0;border-bottom:.5px solid var(--dsw-alias-border-l3,#8884)}",
-        ".hwb-tb-toolbar-left,.hwb-tb-toolbar-right{display:flex;align-items:center;gap:8px}",
-        ".hwb-btn{height:28px;padding:0 12px;font:inherit;font-size:12px;border-radius:8px;cursor:pointer;display:inline-flex;align-items:center;gap:4px;border:.5px solid var(--dsw-alias-border-l3,#8885);background:var(--dsw-alias-bg-layer-1,transparent);color:var(--dsw-alias-label-primary,inherit);transition:background .12s ease}",
-        // 主按钮的字色与底色都走官方 token，逐项对照参考实现
-        // （`reference/dsh-task-board/src/client/board.module.css` 的 `.primaryButton`，
-        // 用户明确指定以它为标准）：
-        //   · 底色 = `--dsw-alias-button-info-fill`（**不是** `brand-primary`——
-        //     官方按钮语义 token 才有配套的 hover 档，`brand-primary` 没有）；
-        //   · 字色 = `--dsw-alias-label-primary-foreground`（**不是** `#fff`：
-        //     官方 token 家族里**没有**「label-inverse」这个名字，凭直觉写一个
-        //     不存在的 token 会静默落到回落值，换主题时字色不跟随）；
-        //   · hover 换底色 = `--dsw-alias-button-info-hover`（官方口径），
-        //     而不是整块 `opacity:.9`（那会把文字一起调淡）。
-        ".hwb-btn.primary{background:var(--dsw-alias-button-info-fill,#3b82f6);color:var(--dsw-alias-label-primary-foreground,#fff);border-color:transparent}",
-        ".hwb-btn.primary:hover:not(:disabled){background:var(--dsw-alias-button-info-hover,#2563eb)}",
-        ".hwb-btn.ghost{background:transparent;border-color:transparent;color:var(--dsw-alias-label-secondary,inherit)}",
-        // 危险按钮同理：`#dc2626` 是写死的十六进制，换主题不会跟着变。
-        // 官方语义 token `--dsw-alias-state-error-primary` 才是「危险」的唯一真相。
-        ".hwb-btn.danger{background:var(--dsw-alias-state-error-primary,#dc2626);color:var(--dsw-alias-label-primary-foreground,#fff);border-color:transparent}",
-        ".hwb-btn.small{height:22px;padding:0 8px;font-size:11px}",
-        // hover 不再整块 `opacity:.9`：那会把边框、文字一起调淡（官方按钮 hover
-        // 只换底色，文字保持全对比）。改用官方交互底色 token。
-        ".hwb-btn:hover:not(:disabled){background:var(--dsw-alias-interactive-bg-hover,#8882)}",
-        ".hwb-btn:disabled{opacity:.5;cursor:not-allowed}",
-        ".hwb-search{width:200px;height:28px;font-size:12px;padding:0 8px;border-radius:8px;border:.5px solid var(--dsw-alias-border-l3,#8885);background:var(--dsw-alias-bg-layer-1,transparent);color:inherit}",
-        // 五列看板必须是**可收缩**的：写死 `repeat(5,1fr)` 时每列最小宽度由内容
-        // 决定，窄面板下五列一起被压到读不出字。官方的做法是给列一个可用下限、
-        // 超出就横向滚动（`.hwb-kanban-col` 的 `min-width` 与这里的 `auto-fit` 配对）。
-        ".hwb-kanban-board{display:grid;grid-template-columns:repeat(auto-fit,minmax(180px,1fr));gap:12px;align-items:start;overflow-x:auto;padding-bottom:16px}",
-        ".hwb-kanban-col{background:var(--dsw-alias-bg-layer-1,#f8f9fa);border:.5px solid var(--dsw-alias-border-l4,#8883);border-radius:12px;display:flex;flex-direction:column;min-width:180px;max-height:80vh}",
-        ".hwb-kanban-col-head{padding:10px 12px;display:flex;align-items:center;justify-content:space-between;border-bottom:.5px solid var(--dsw-alias-border-l4,#8883)}",
-        ".hwb-kanban-col-title{font-size:12px;font-weight:600;color:var(--dsw-alias-label-primary,inherit)}",
-        ".hwb-kanban-col-count{font-size:11px;padding:1px 6px;border-radius:9px;background:var(--dsw-alias-border-l4,#8883);color:var(--dsw-alias-label-tertiary,#888)}",
-        ".hwb-kanban-col-cards{padding:8px;display:flex;flex-direction:column;gap:8px;overflow-y:auto}",
-        ".hwb-kanban-card{background:var(--dsw-alias-bg-base,#fff);border:.5px solid var(--dsw-alias-border-l3,#8884);border-radius:8px;padding:10px;cursor:pointer;display:flex;flex-direction:column;gap:6px;transition:box-shadow .15s ease,border-color .15s ease}",
-        // 卡片 hover 不再 `transform:translateY(-1px)`：官方列表行 hover **不位移**
-        // （位移会让整列文字在鼠标扫过时抖动，是「不安静」的界面）。只换边框 + 阴影，
-        // 阴影走官方 elevation token，不写死 rgba。
-        ".hwb-kanban-card:hover{border-color:var(--dsw-alias-border-l2,#8885);box-shadow:var(--dsw-elevation-prominent,0 2px 8px rgba(0,0,0,.08))}",
-        ".hwb-kcard-head{display:flex;align-items:center;justify-content:space-between;font-size:11px}",
-        ".hwb-kcard-id{font-family:ui-monospace,SFMono-Regular,Menlo,Consolas,monospace;color:var(--dsw-alias-label-tertiary,#888)}",
-        ".hwb-kcard-title{font-size:13px;font-weight:500;line-height:1.4;color:var(--dsw-alias-label-primary,inherit);max-width:100%;overflow-wrap:anywhere;max-width:100%;overflow-wrap:anywhere}",
-        ".hwb-kcard-desc{font-size:12px;color:var(--dsw-alias-label-tertiary,#666);line-height:1.4;max-width:100%;overflow-wrap:anywhere}",
-        ".hwb-kcard-footer{display:flex;align-items:center;flex-wrap:wrap;gap:4px;margin-top:4px}",
-        ".hwb-tag{font-size:11px;padding:1px 6px;border-radius:8px;background:var(--dsw-alias-border-l4,#8883);color:var(--dsw-alias-label-secondary,inherit)}",
-        ".hwb-comment-badge{font-size:11px;color:var(--dsw-alias-label-secondary,inherit)}",
-        ".hwb-kanban-empty{text-align:center;padding:24px 8px;font-size:12px;color:var(--dsw-alias-label-tertiary,#888)}",
+        //
+        // 0.22.4 删除了整段 `.hwb-main*` / `.hwb-taskboard-container` /
+        // `.hwb-tb-toolbar*` —— 它们服务的「左栏任务板 + 中央列页面」在 0.22.0
+        // 已整块删除（main 座位也不再注册）。留下的移除理由写在这里而不是留成一堆
+        // 指向已不存在元素的规则。
+        // 下面的 `.hwb-btn*` 一并删除：唯一的消费者是任务板工具栏与卡片弹窗，
+        // 现存弹窗（ToolsEnableDialog）用的是 `.hwb-btn-primary`，不依赖 `.hwb-btn`。
+        // 主按钮/危险按钮的 token 取舍（`--dsw-alias-button-info-fill` 而不是
+        // `brand-primary`、`label-primary-foreground` 而不是 `#fff`）已落在
+        // `.hwb-btn-primary` 那一组，判据没有随之丢失。
         // 操作回执 / 错误横幅（0.19.0，取代 alert）。形态对齐官方内联提示：
         // 12px 行高 18px、语义色走 state token、不写死颜色。
-        ".hwb-notice{display:flex;align-items:flex-start;gap:8px;padding:8px 10px;border-radius:8px;font-size:12px;line-height:18px;border:.5px solid var(--dsw-alias-border-l3,#8884);background:var(--dsw-alias-bg-layer-1,transparent)}",
+        ".hwb-notice{display:flex;align-items:flex-start;gap:8px;padding:8px 10px;border-radius:8px;font-size:var(--dsh-content-font-size-secondary,13px);line-height:calc(18px + var(--dsh-content-font-delta-secondary,0px));border:.5px solid var(--dsw-alias-border-l3,#8884);background:var(--dsw-alias-bg-layer-1,transparent)}",
         ".hwb-notice-text{flex:1 1 auto;min-width:0;word-break:break-word}",
         ".hwb-notice.ok{color:var(--dsw-alias-state-success-primary,#2e7d32);border-color:var(--dsw-alias-state-success-primary,#2e7d32)}",
         ".hwb-notice.bad{color:var(--dsw-alias-state-error-primary,#93443e);border-color:var(--dsw-alias-state-error-primary,#93443e)}",
-        // 字段级校验错误：逐项对照参考实现的 `.formError`
-        // （12px / 零边距 / `--dsw-alias-state-error-primary`）。
-        ".hwb-form-error{margin:0;font-size:12px;line-height:18px;color:var(--dsw-alias-state-error-primary,#93443e);max-width:100%;overflow-wrap:anywhere}",
-        // 表单输入走官方输入底与聚焦色（参考实现 `.input` / `.input:focus`）。
-        ".hwb-modal-form .hwb-input,.hwb-modal-form .hwb-textarea,.hwb-modal-form .hwb-select{background:var(--dsw-specific-input-major,transparent);border:.5px solid var(--dsw-alias-border-l2,#8885)}",
-        ".hwb-modal-form .hwb-input:focus,.hwb-modal-form .hwb-textarea:focus,.hwb-modal-form .hwb-select:focus{outline:none;border-color:var(--dsw-alias-state-business-primary,#3b82f6)}",
-        // ── 审阅区：Office / Word 式「左正文 · 右批注栏」（0.18.0）────────────
-        // 用户要求：「参考 office 左正文，右划线编辑评论并合理显示：完全参考 office 实现」。
-        // 布局取 Word 审阅窗格的三条本质：正文占主区、批注走**右侧页边**、两者各自滚动。
-        // 窄屏（<720px）回落为上下——硬撑两栏会让两栏都窄到不能用。
-        ".hwb-review-split{display:grid;grid-template-columns:minmax(0,1.7fr) minmax(240px,1fr);gap:20px;align-items:start}",
-        "@media (max-width:720px){.hwb-review-split{grid-template-columns:1fr}}",
-        ".hwb-review-doc{display:flex;flex-direction:column;gap:8px;min-width:0}",
-        ".hwb-review-doc-head{display:flex;align-items:baseline;justify-content:space-between;gap:10px}",
-        ".hwb-review-tip{font-size:11px;color:var(--dsw-alias-label-tertiary,#888)}",
-        ".hwb-review-textarea{min-height:340px}",
-        // 正文侧的「已批注片段」锚点清单：Word 用正文底纹表达这件事，这里用可点的
-        // 片段行表达（见组件处对「为何不改 contenteditable」的说明）。
-        ".hwb-review-anchors{display:flex;flex-wrap:wrap;align-items:center;gap:6px;margin-top:8px}",
-        ".hwb-review-anchors-label{font-size:11px;color:var(--dsw-alias-label-tertiary,#888);flex:none}",
-        // 0.19.51：背景色从 `--dsw-alias-brand-subtle`（该 token 在官方主题里
-        // **从未被定义**，全树 0 处）改为官方同义写法 `color-mix(in srgb,
-        // var(--dsw-alias-brand-primary) 8%, transparent)`——取官方主题里「品牌浅底」
-        // 的标准配方（`dsh-client-ui-*` 多处出现同一形状），随主题自动成立。
-        // 旧写法的回落值 `#eef2ff` 是硬编码浅色，深色主题下不随主题走。
-        ".hwb-review-anchor{max-width:220px;overflow:hidden;text-overflow:ellipsis;white-space:nowrap;font:inherit;font-size:11px;line-height:18px;padding:0 8px;border-radius:9px;cursor:pointer;background:color-mix(in srgb,var(--dsw-alias-brand-primary) 8%,transparent);color:var(--dsw-alias-label-secondary,inherit);border:.5px solid var(--dsw-alias-border-l3,#8884)}",
-        ".hwb-review-anchor:hover{background:var(--dsw-alias-interactive-bg-hover,#8882)}",
-        // 页边栏：独立滚动，宽度随内容自适应但不挤掉正文
-        ".hwb-review-margin{display:flex;flex-direction:column;gap:10px;min-width:0;padding-left:16px;border-left:.5px solid var(--dsw-alias-border-l3,#8884)}",
-        ".hwb-review-margin-head{display:flex;align-items:center;justify-content:space-between;gap:8px}",
-        ".hwb-review-comments{max-height:420px;overflow-y:auto;padding-right:4px}",
-        ".hwb-comment-implement{align-self:stretch;margin-top:2px}",
-        // Notion 式详情页
-        ".hwb-notion-page{width:100%;max-width:1100px;margin:0 auto;display:flex;flex-direction:column;gap:20px;padding:16px 0}",
-        ".hwb-notion-header{display:flex;align-items:center;justify-content:space-between;border-bottom:.5px solid var(--dsw-alias-border-l3,#8884);padding-bottom:12px}",
-        ".hwb-notion-actions{display:flex;align-items:center;gap:8px}",
-        ".hwb-notion-body{display:flex;flex-direction:column;gap:18px}",
-        ".hwb-notion-title-input{font-size:24px;font-weight:600;border:0;outline:0;background:transparent;color:var(--dsw-alias-label-primary,inherit);width:100%}",
-        ".hwb-notion-properties{display:grid;grid-template-columns:repeat(auto-fit,minmax(200px,1fr));gap:12px;padding:12px;border-radius:8px;background:var(--dsw-alias-bg-layer-1,#f9fafb);border:.5px solid var(--dsw-alias-border-l4,#8883)}",
-        ".hwb-notion-prop-row{display:flex;align-items:center;justify-content:space-between;gap:8px;font-size:12px}",
-        ".hwb-prop-name{color:var(--dsw-alias-label-tertiary,#888)}",
-        ".hwb-session-key{font-family:monospace;font-size:11px;color:var(--dsw-alias-label-secondary,inherit);max-width:140px;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}",
-        ".hwb-notion-section{display:flex;flex-direction:column;gap:10px}",
-        ".hwb-section-title{margin:0;font-size:14px;font-weight:600;color:var(--dsw-alias-label-primary,inherit);max-width:100%;overflow-wrap:anywhere}",
-        ".hwb-notion-desc-textarea{width:100%;box-sizing:border-box;font:inherit;font-size:13px;line-height:1.6;padding:10px;border-radius:6px;border:.5px solid var(--dsw-alias-border-l3,#8885);background:var(--dsw-alias-bg-base,#fff);color:inherit;resize:vertical}",
-        ".hwb-comments-list{display:flex;flex-direction:column;gap:10px}",
-        ".hwb-comment-card{padding:10px 12px;border-radius:6px;border:.5px solid var(--dsw-alias-border-l3,#8884);background:var(--dsw-alias-bg-layer-1,#fafafa);display:flex;flex-direction:column;gap:6px}",
-        ".hwb-comment-card.resolved{opacity:.65;border-style:dashed}",
-        ".hwb-comment-quote{margin:0;padding-left:8px;border-left:3px solid var(--dsw-alias-brand-primary,#3b82f6);font-size:12px;color:var(--dsw-alias-label-secondary,#555);font-style:italic}",
-        ".hwb-comment-text{font-size:13px;line-height:1.5;color:var(--dsw-alias-label-primary,inherit);max-width:100%;overflow-wrap:anywhere}",
-        ".hwb-comment-footer{display:flex;align-items:center;justify-content:space-between;gap:8px;font-size:11px}",
-        ".hwb-comment-time{color:var(--dsw-alias-label-tertiary,#888)}",
-        ".hwb-comment-form{display:flex;flex-direction:column;gap:8px;margin-top:8px}",
-        ".hwb-quote-preview{display:flex;align-items:center;gap:6px;font-size:12px;padding:6px 10px;border-radius:4px;background:color-mix(in srgb,var(--dsw-alias-brand-primary) 8%,transparent);border:.5px solid var(--dsw-alias-brand-primary,#3b82f6)}",
-        ".hwb-quote-label{color:var(--dsw-alias-brand-primary,#3b82f6);font-weight:500}",
-        ".hwb-quote-val{font-style:italic;flex:1;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}",
-        ".hwb-btn-close{background:0 0;border:0;cursor:pointer;font-size:12px;color:var(--dsw-alias-label-tertiary,#888)}",
-        ".hwb-comment-input-row{display:flex;gap:8px}",
-        ".hwb-task-chat-box{border:.5px solid var(--dsw-alias-border-l3,#8884);border-radius:8px;padding:12px;display:flex;flex-direction:column;gap:12px;background:var(--dsw-alias-bg-layer-1,#fafafa)}",
-        ".hwb-task-chat-history{display:flex;flex-direction:column;gap:8px;max-height:220px;overflow-y:auto}",
-        ".hwb-chat-msg{font-size:13px;line-height:1.5;padding:6px 10px;border-radius:6px;background:var(--dsw-alias-bg-base,#fff);border:.5px solid var(--dsw-alias-border-l4,#8883)}",
-        ".hwb-chat-msg.user{background:color-mix(in srgb,var(--dsw-alias-brand-primary) 8%,transparent)}",
-        ".hwb-task-chat-input-row{display:flex;gap:8px}",
+        // 字段级校验错误与弹窗内输入控件（`.hwb-input` / `.hwb-select` /
+        // `.hwb-textarea` / `.hwb-form-field`）在 0.22.4 删除：它们的唯一消费者是
+        // 任务板的填单弹窗，任务板 0.22.0 已整块删除。现存唯一的弹窗
+        // ToolsEnableDialog 只有标题、两段说明和两颗按钮，不渲染任何输入控件
+        // （`grep className` 可核）。`.hwb-modal-form` 自身仍是它的表单容器，
+        // padding / gap 规则在下面保留。
         // Modal 弹窗
         ".hwb-modal-overlay{position:fixed;inset:0;background:rgba(0,0,0,.45);display:grid;place-items:center;z-index:9999}",
         ".hwb-modal-content{width:90%;max-width:540px;background:var(--dsw-alias-bg-base,#fff);border-radius:10px;box-shadow:0 8px 32px rgba(0,0,0,.15);border:.5px solid var(--dsw-alias-border-l3,#8884);display:flex;flex-direction:column}",
         ".hwb-modal-header{padding:14px 18px;display:flex;align-items:center;justify-content:space-between;border-bottom:.5px solid var(--dsw-alias-border-l4,#8883)}",
         ".hwb-modal-header h3{margin:0;font-size:15px;font-weight:600}",
         ".hwb-modal-form{padding:18px;display:flex;flex-direction:column;gap:14px}",
-        ".hwb-form-field{display:flex;flex-direction:column;gap:6px;font-size:12px}",
         // 0.19.7：任务板弹窗的控件此前只覆盖了底色/边框（下面那条 `.hwb-modal-form` 规则），
         // **没有** `box-sizing` —— 弹窗内 `width:100%` 的输入框因此按内容盒计算，探出
         // `.hwb-modal-content` 的内边距（与设置页同一类溢出）。这里把盒子模型、padding、
         // 圆角补齐，与 `.hwb-model-select` 同一套刻度；`max-width:100%` 兜住窄面板。
-        ".hwb-input,.hwb-select,.hwb-textarea{box-sizing:border-box;max-width:100%;min-width:0;padding:6px 10px;font:inherit;font-size:13px;border-radius:8px}",
-        ".hwb-input:focus,.hwb-select:focus{outline:none;border-color:var(--dsw-alias-state-business-primary,#4f6ef7)}",
-        ".hwb-field-label{font-weight:500;color:var(--dsw-alias-label-secondary,inherit)}",
-        ".hwb-form-row{display:grid;grid-template-columns:1fr 1fr;gap:12px}",
         ".hwb-modal-actions{display:flex;justify-content:flex-end;gap:8px;margin-top:10px}",
-        // 并发会话面板样式（0.19.55）。
-        //
-        // 这一块**替换**了旧的「并列多会话」样式（`.hwb-compare-*` / `.hwb-col-composer-*`）。
-        // 为什么整块删掉而不是改几个色值：旧实现每一列里装的是**自绘的假会话**——自绘的
-        // 消息、复刻的 composer（那一整套 `.hwb-col-composer-*` 刻度就是为复刻官方输入框
-        // 而存在的）。本轮每一列改渲染**官方自己的会话体**，输入框、消息、模型选择都由
-        // 官方那一份提供，所以复刻层连同它的样式一并没有了存在的理由。留下的只有「怎么
-        // 摆这些列」这一层，而这一层用户已经验收过，因此判据逐字保留。
-        ".hwb-concurrent-panel{display:flex;flex-direction:column;flex:1 1 auto;min-height:0;width:100%;overflow:hidden;box-sizing:border-box}",
-        // 页签条：与普通会话顶栏的「对话 / 轨迹」同一套刻度。用户要的是「对齐新会话的
-        // 『对话』和『轨迹』」，所以它必须读起来与官方那一行是同一类东西，而不是另一套
-        // 自创的胶囊。**用浅色胶囊表达选中**，不画下划线：本仓库 0.19.31 已记过——
-        // 深色主题下品牌色的 2px 下划线看起来就是「底面一条白色底线」（用户原话）。
-        // 面板正文：撑满剩余高度并**自己滚动**。`min-height:0` 是 flex 子项能真正滚动的
-        // 必要条件——没有它，flex 项的最小高度是内容高度，`overflow:hidden` 会把长会话裁掉。
-        ".hwb-concurrent{position:relative;display:flex;flex-direction:column;gap:8px;width:100%;flex:1 1 auto;min-height:0;overflow:hidden;padding:12px 12px 0;box-sizing:border-box}",
-        // 「+ 加一列」：右上角悬浮置顶（用户第 3 条：删掉顶部那一行工具条，让会话框完整上下）。
-        // 它压在列内容之上，所以给 z-index 与半透明底，避免被官方会话体的滚动内容盖住。
-        ".hwb-concurrent-fab{position:absolute;top:14px;right:18px;z-index:14;height:28px;padding:0 12px;font:inherit;font-size:13px;line-height:20px;border:.5px solid var(--dsw-alias-border-l3,#8884);border-radius:14px;background:var(--dsw-alias-bg-layer-1,#ffffffd9);color:var(--dsw-alias-label-primary);cursor:pointer;backdrop-filter:blur(8px)}",
-        ".hwb-concurrent-fab:hover:not(:disabled){background:var(--dsw-alias-interactive-bg-hover-solid,#00000012)}",
-        ".hwb-concurrent-fab:disabled{opacity:.5;cursor:default}",
-        // ── 固定列宽 + 观察窗平移（用户 0.19.29 第 3 点）─────────────────────────
-        //
-        // 不用 grid 等分：那是「列数越多列越窄」，正是用户不要的。这里每列都有**确定的
-        // 宽度**（`--hwb-col-width`，由组件按官方常量算出来、三列同一个值），放不下就靠
-        // 左右切换看列——所以「3 个会话宽度同步」在结构上成立。
-        ".hwb-concurrent-viewport{position:relative;flex:1;min-height:0;overflow:hidden;display:flex}",
-        ".hwb-concurrent-columns{display:flex;gap:0;min-height:0;flex:none;transition:transform .18s ease}",
-        // 列间「左右间隔」= **拖拽把手**（0.19.68（10-08 轮），用户第 5 条「像官方那样调整
-        // 会话宽度」）：16px 宽（与平移步长 COL_GAP 同值），`cursor:col-resize` 与官方
-        // `widthHandle` 逐字同值；平时只有一条 hover / 拖动才现形的 1px 竖线（与官方把手
-        // 同观感：官方 `.wSkVaW_widthHandle:after` 也是 opacity 0→1）。上下不画任何框线。
-        ".hwb-concurrent-gap{flex:0 0 16px;position:relative;align-self:stretch;cursor:col-resize;touch-action:none}",
-        ".hwb-concurrent-gap-line{position:absolute;left:50%;top:10px;bottom:10px;width:1px;margin-left:-.5px;background:var(--dsw-alias-border-l3,#8886);opacity:0;transition:opacity .12s ease}",
-        ".hwb-concurrent-gap:hover .hwb-concurrent-gap-line,.hwb-concurrent-gap[data-dragging] .hwb-concurrent-gap-line{opacity:1}",
-        // 尊重「减少动态效果」偏好：平移是纯装饰性的。
-        "@media (prefers-reduced-motion:reduce){.hwb-concurrent-columns{transition:none}}",
-        // 左右平移按钮（0.19.69）：**元素本体是官方 `primitives.Button`**（用户口径 A），
-        // 图标是官方 `IconChevronLeft/RightOutline14`。胶囊几何、hover / active、焦点环、
-        // disabled 全部由**官方 Button 自己的 CSS** 提供（按 `variant:'ghost'` + `size:'sm'`
-        // 渲染），本插件**不再自绘那颗圆钮**。
-        //
-        // 这里只剩「把它浮起来」这一层——官方没有现成的「浮在内容上的横向平移」控件，所以
-        // 位置与浮层底色只能由我们给；但**用的全是官方 token**（`specific-menu` +
-        // `menu-backdrop-filter` + `elevation-soft`，与官方浮动胶囊同色同阴影）。
-        //
-        // 特异性说明（这决定了悬停时拿到的是**官方那一下**）：本类只有 1 个类名，而官方
-        // `.ghost:hover:not(:disabled)` 是 2 个 ⇒ 悬停 / 按下时官方规则胜出；静止态官方
-        // `.button{background:transparent}` 与本类同为 1 个类，我们的样式后注入 ⇒ 静止时用
-        // 下面这条浮层底色（否则透明按钮压在会话内容上会看不见）。
-        ".hwb-concurrent-pan{position:absolute;top:50%;transform:translateY(-50%);z-index:11;width:28px;padding:0;color:var(--dsw-alias-label-secondary);background:var(--dsw-specific-menu);backdrop-filter:var(--dsw-menu-backdrop-filter);box-shadow:var(--dsw-elevation-soft)}",
-        ".hwb-concurrent-pan:disabled{opacity:0;pointer-events:none}",
-        ".hwb-concurrent-pan.left{left:6px}",
-        ".hwb-concurrent-pan.right{right:6px}",
-        // 列：**平时隐形、hover 才浮起一点光**（用户 0.19.29 第 1 点原话：「去除每列对话的
-        // 对话框分界，用官方现在的隐形加上鼠标移到后显示一点光线的结构，完全照抄 dsh」）。
-        // 本轮改的是「列里装什么」，外观判据没变，因此这一对的取值逐字保留。
-        ".hwb-concurrent-col{flex:0 0 var(--hwb-col-width,420px);width:var(--hwb-col-width,420px);background:transparent;border:0;border-radius:12px;display:flex;flex-direction:column;min-height:0;overflow:hidden;transition:background-color .12s ease,box-shadow .12s ease}",
-        ".hwb-concurrent-col:hover,.hwb-concurrent-col:focus-within{background:var(--dsw-alias-interactive-bg-hover,#00000008);box-shadow:inset 0 0 0 .5px var(--dsw-alias-border-l3,#8884)}",
-        // 列顶栏 = **官方 header 的高保真复刻**（0.19.68（10-08 轮），用户「和官方一致顶部」）。
-        // 它直接挂官方 CSS module 的哈希类名（`wSkVaW_header` / `wSkVaW_titleRow` / …），
-        // 那些规则由官方包在启动时注入 document.head、页面全局生效 ⇒ 主题 token / hover /
-        // container query 全部与官方单会话逐字一致。这里只补两条**布局适配**（不改官方观感）：
-        //   · 复刻 header 在窄列里也 `flex:none`（官方那条 `.wSkVaW_header{flex:none}` 本就带，
-        //     这里再钉一次防止被列的 flex 上下文影响）；
-        //   · 官方 header 的左右内边距（`padding:10px 28px 0 20px`）是为整幅中央区设计的，
-        //     在 ~420px 的列里偏宽 ⇒ 收窄到 `10px 12px 0 12px`，让 chips 在窄列里放得下。
-        //     这是「多隔开 3 列」必然带来的尺寸适配，不是另起一套视觉。
-        ".hwb-concurrent-col>header[data-hwb-column-header]{flex:none;padding-left:12px;padding-right:12px}",
-        // 列体：官方会话体自己带滚动容器（`[data-conversation-scroll]`），这里只保证高度
-        // 确定，并把**官方那一份**撑满本列（`>*` 只作用于直接子节点，不会串到别处）。
-        ".hwb-concurrent-col-body{flex:1;min-height:0;display:flex;flex-direction:column;overflow:hidden}",
-        ".hwb-concurrent-body{position:relative;display:flex;flex-direction:column;flex:1;min-height:0;width:100%;overflow:hidden}",
-        ".hwb-concurrent-body>*{flex:1 1 auto;min-height:0;min-width:0}",
+        // 0.22.4：这里原本有 53 行「并发会话面板」样式（`.hwb-concurrent-*`）与
+        // 25 行 `.hwb-review-*` / `.hwb-notion-*`（任务卡详情 / Office 审阅区）
+        // 以及 11 行 `.hwb-kanban-*` / `.hwb-kcard-*`。三组的组件都在 0.22.0 的
+        // 「纯减法」里删除了，样式却留在了样式表里——这是本轮审计抓到的那条
+        // 「文档说删了、代码没删」。现在一并删除；判据与当初验收时的取值不再需要，
+        // 因为已经没有元素会命中这些选择器。恢复任何一组时从 git 历史取回原规则，
+        // 不要在别处凭记忆重写（本仓库记过多起「两份实现各说一套」）。
       ].join('');
       document.head.appendChild(style);
       const disposers = [() => style.remove()];
@@ -4841,28 +4795,31 @@ window.__ModuleLoader__.load({
           }, WaitLine));
         } catch (e) { warn('composer.dock wait line', e); }
       });
-      // ---- 输入框底下的「联网搜索」开关（0.19.97） ----
-      // 与等待药丸同一个座位、同一套尺寸 token；站点与是否可点全由服务端给
-      // （POST composer-search），本层不猜站点、不造默认值。
+      // ---- 输入框左下控制行的「联网搜索」选择器（0.22.4） ----
+      // 用户 2026-10-25 明令「不能对底部状态显示行增加/修改东西」——0.19.97 挂进
+      // conversation.composer.dock 的那枚药丸本版撤出，座位改到 conversation.input.left
+      //（官方 InputBar 的 .tools 里、完全权限/计划之后：框内左下角同一行）。
+      // 站点与是否渲染全由服务端给（POST composer-search），非 DeepSeek 会话整枚
+      // 不出现（用户同日明令「非 ds web 模型不用有联网搜索」）。
       own(() => {
         try {
-          return ctx.slots.inject('conversation.composer.dock', () => ctx.slots.register({
-            name: 'conversation.composer.dock', id: 'webcode-search', order: 21,
+          return ctx.slots.inject('conversation.input.left', () => ctx.slots.register({
+            name: 'conversation.input.left', id: 'webcode-search', order: 10,
             inject: (sessionId) => ({ sessionId }),
-          }, SearchToggle));
-        } catch (e) { warn('composer.dock search toggle', e); }
+          }, SearchSelect));
+        } catch (e) { warn('input.left search select', e); }
       });
-      // ---- 输入框底下的「本地工具」总闸药丸（0.22.2） ----
-      // 用户指令「直接将桥接调用本地工具的能力做成显眼的开关按钮」。与联网搜索药丸
-      // 同一座位（order 22 排在其后）；它是全局开关，不依赖 sessionId，开启路径
-      // 先过 ToolsEnableDialog 确认弹窗（用户原话「开启要弹窗提醒」）。
+      // ---- 输入框左下控制行的「本地工具」总闸选择器（0.22.4） ----
+      // 与联网搜索同一座位（order 11 排其后）；全局开关，不依赖 sessionId。开启路径
+      // 必过官方 RiskConfirmation（完全权限弹窗同款安全警告，用户 2026-10-25 明令
+      // 「一致UI和动画等表现」），老宿主回落 ToolsEnableDialog；关闭直接写。
       own(() => {
         try {
-          return ctx.slots.inject('conversation.composer.dock', () => ctx.slots.register({
-            name: 'conversation.composer.dock', id: 'webcode-tools', order: 22,
+          return ctx.slots.inject('conversation.input.left', () => ctx.slots.register({
+            name: 'conversation.input.left', id: 'webcode-tools', order: 11,
             inject: (sessionId) => ({ sessionId }),
-          }, ToolsToggle));
-        } catch (e) { warn('composer.dock tools toggle', e); }
+          }, ToolsSelect));
+        } catch (e) { warn('input.left tools select', e); }
       });
 
       // ---- 设置页（真实需求重构：登录管理前置、无历史导入） ------------

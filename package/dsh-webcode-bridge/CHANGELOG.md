@@ -5,6 +5,53 @@ All notable changes to this package. Newest first.
 The canonical, in-progress record of what was changed and why lives in [doc/progress.md](../../doc/progress.md);
 this file is the package-facing release history.
 
+## 0.22.4（2026-10-25：联网搜索/本地工具撤出状态行，搬进「完全权限」那行）
+
+### 变更：两枚控制撤出底部状态行，改为官方同款选择器（conversation.input.left）
+
+- **状态行写入规范**（用户 2026-10-25 明令「不能对底部状态显示行增加/修改东西」）：
+  `conversation.composer.dock` 从此只剩等待药丸（`webcode-wait`），有护栏钉住不回流。
+- 联网搜索与本地工具改注册 `conversation.input.left`——官方 InputBar 里**完全权限/计划
+  之后**的框内左下控制行。
+- **非 DeepSeek web 站点不渲染联网搜索**（用户同日明令）：站点未知（会话还没发过言）与
+  未校准站点整枚不出现，不再摆灰色禁用态。
+- **官方 PermissionSelect 同款**：28px 胶囊触发器（icon+状态词+旋转 chevron，字号走
+  content-font token，@container 460px 收缩）、官方 `Menu` 向上弹出（`side:'top'`+portal）、
+  升险选择（联网搜索「开启」/本地工具「开启」）走官方 **`RiskConfirmation`**——完全权限
+  弹窗同一颗安全警告卡（勾选「我已了解风险」才可确认）；降险方向直接写。
+- 提示走触发器上方轻量气泡（6 秒自清），失败绝不静默；降级：老宿主缺
+  RiskConfirmation → 本地工具回落原确认弹窗、联网搜索退回直接写入；缺 Menu →
+  触发器退回点击循环。
+- 护栏：`client-render.test.mjs` 新增 7 条（座位/非 ds 不渲染/双向写入与过闸/降级/
+  状态行纪律），59/59；settings-transport、tools-switch、client-server-contract 不受影响。
+
+### 清理与 UI 收口（2026-11-25 补，同版本号）
+
+> 用户 2026-11-25：「继续优化……注意原有未实现功能被 ai 幻觉以为已实现写入了文档」。
+
+- **删掉 121 行死 CSS（15,162 字符）**。0.22.0 的「纯减法」删掉了任务板与并发会话的
+  组件，样式却留在样式表里。取证：写脚本挖掉 `style.textContent` 段、去注释后比对
+  `className` 令牌，插槽规则里 93 个类名零引用（`.hwb-kanban-*` / `.hwb-kcard-*` /
+  `.hwb-notion-*` / `.hwb-review-*` / `.hwb-concurrent-*` / `.hwb-panel-*` /
+  `.hwb-taskboard-*` / `.hwb-input|select|textarea` …）。清理后复查：**任一 CSS 规则
+  的类名在 JS 里至少出现一次**，202/202 全活。
+- **修正一条错了九个版本的「官方值」**。`.hwb-site-title` 写着 15px，测试断言
+  「官方的 15px」；实读官方 `ui-sidebar-terminal/src/client/TerminalGuide.module.css:5`
+  是 **14px**。改回 14px，并把护栏改成同时**读官方文件核对**（参考树缺失时跳过，
+  不假绿）。
+- **23 处写死字号改走官方内容字号 token**（`--dsh-content-font-size-secondary` +
+  `--dsh-content-font-delta-secondary`）。改前 13px/12px 是硬值，用户在 DSH 里调大
+  字号时插件界面不跟随（本仓库已为此记过「我根本看不清」）。
+- **两条最长的界面说明压到一行**（对齐官方「浏览会话工作区的文件」那种量级）。
+  风险披露文字不压缩：安全警告里的外发事实一条没少。
+- 文件头注释从「承载四块界面（含任务板）」改为三块；`doc/ROADMAP.md` 的 P2–P4
+  标注作废（它们全部围绕已删除的任务板），新增 §六 功能计划。
+- 护栏同步：原本断言 `.hwb-form-error` / `.hwb-kcard-title` / `.hwb-kcard-desc`
+  必须能换行——**断言的对象已随任务板删除**。改为反向判据（这些死类名不得复活）。
+  59/59 仍全绿；`lint-comments` / `check-ledger` / `check-repo-hygiene` /
+  `gen-index --check` 四项闸门全过。
+
+
 ## 0.22.3（2026-10-24：修「更新按钮从未成功过」—— 缓存缺席时真的去拉 Releases 清单）
 
 ### 修复：`POST update` 在缓存未命中时必败，且报错误导（真缺陷，用户原话「从头到尾我自己点击这个按钮都没有成功更新过一次」）
