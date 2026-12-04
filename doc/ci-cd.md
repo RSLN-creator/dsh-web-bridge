@@ -86,7 +86,7 @@ CI 里跑的是 `--offline`（等价于默认行为），只走「全部通过 �
 `package/dsh-webcode-bridge/pnpm-lock.yaml` **已入库**，但它**已过期**。实测（本机）：
 
 ```powershell
-cd D:\9_Code_Workspace\dsh-webcode-bridge\package\dsh-webcode-bridge
+cd <WORKSPACE>\dsh-webcode-bridge\package\dsh-webcode-bridge
 pnpm install --frozen-lockfile
 # [ERR_PNPM_OUTDATED_LOCKFILE] Cannot install with "frozen-lockfile" because pnpm-lock.yaml is not
 # up to date with <ROOT>\package.json
@@ -247,7 +247,7 @@ const MARKER_OK_RE = /\b(TODO|FIXME|XXX|HACK)\s*(\([^)]+\)|#\d+|\d{4}-\d{2}-\d{2
 ## 5. 在本地复现 CI
 
 ```powershell
-cd D:\9_Code_Workspace\dsh-webcode-bridge
+cd <WORKSPACE>\dsh-webcode-bridge
 node scripts\ci-local.mjs          # 全量：4 步
 node scripts\ci-local.mjs --fast   # 跳过全量单测（秒级）
 ```
@@ -304,7 +304,7 @@ PASS/FAIL 汇总。退出码：`0` 全过 / `1` 有步骤失败 / `2` 脚本自�
 # 1) 改版本号
 #    package\dsh-webcode-bridge\package.json 的 "version"
 # 2) 本地先绿一遍
-cd D:\9_Code_Workspace\dsh-webcode-bridge
+cd <WORKSPACE>\dsh-webcode-bridge
 node scripts\ci-local.mjs
 # 3) 提交 + 打 tag（tag 必须是 v + package.json 的 version）
 git commit -am "release: 0.14.8"

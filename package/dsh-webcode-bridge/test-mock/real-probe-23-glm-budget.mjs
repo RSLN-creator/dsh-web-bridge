@@ -24,7 +24,7 @@ import { serializeFirstTurn } from '../lib/agent-preset.js';
 const OUT_DIR = path.join(path.dirname(new URL(import.meta.url).pathname.replace(/^\//, '')), 'out');
 const SITE_ID = process.env.PROBE_SITE || 'glm';
 const PROFILE = process.env.PROBE_PROFILE
-  || 'C:/Users/rsyhn/.dsh/webcode-edge-profile/sites/' + SITE_ID;
+  || '<HOME>/.dsh/webcode-edge-profile/sites/' + SITE_ID;
 const SITE_URL = SITE_ID === 'glm' ? 'https://chatglm.cn/' : 'https://chat.z.ai/';
 const COMPOSER = process.env.PROBE_COMPOSER
   || 'textarea#chat-input, textarea[placeholder], textarea';

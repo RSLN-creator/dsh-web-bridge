@@ -29,7 +29,7 @@ try {
     await page.getByRole('button', { name: '新建会话', exact: true }).first().click();
     await page.getByPlaceholder('描述你想要构建的内容').waitFor();
     await page.waitForTimeout(700);
-    await page.getByPlaceholder('描述你想要构建的内容').fill('请实际调用本地只读工具，读取绝对路径 D:/9_Code_Workspace/dsh-webcode-bridge/package/dsh-webcode-bridge/lib/providers.js 并审查。工作区是 D:/9_Code_Workspace/dsh-webcode-bridge。必须读取文件后列出三种模型的 id 与对应中文标签，指出一项真实风险。不要搜索目录，不要联网搜索，不要修改文件。最终回答以 HARNESS_REVIEW_OK 结尾。');
+    await page.getByPlaceholder('描述你想要构建的内容').fill('请实际调用本地只读工具，读取绝对路径 <WORKSPACE>/dsh-webcode-bridge/package/dsh-webcode-bridge/lib/providers.js 并审查。工作区是 <WORKSPACE>/dsh-webcode-bridge。必须读取文件后列出三种模型的 id 与对应中文标签，指出一项真实风险。不要搜索目录，不要联网搜索，不要修改文件。最终回答以 HARNESS_REVIEW_OK 结尾。');
     await page.getByRole('button', { name: '发送消息', exact: true }).click();
     for (let i = 0; i < 100; i++) {
       await page.waitForTimeout(2000);

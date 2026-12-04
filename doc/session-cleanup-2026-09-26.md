@@ -121,7 +121,7 @@
 删除前每个会话目录整份复制到了备份根，层级与原来一致：
 
 ```
-C:\Users\rsyhn\.dsh\dsh-session-archive\pruned-2026-09-26\
+<HOME>\.dsh\dsh-session-archive\pruned-2026-09-26\
   manifest.json                                   ← 删了什么、备份在哪
   --D-9_Code_Workspace-dsh-webcode-bridge--\
     <sessionId>\session.v3.jsonl.zstd
@@ -146,7 +146,7 @@ Get-ChildItem $root -Directory | Copy-Item -Destination $dest -Recurse
 ## 复现这次清理
 
 ```powershell
-cd D:\9_Code_Workspace\dsh-webcode-bridge
+cd <WORKSPACE>\dsh-webcode-bridge
 
 # 1. 扫描（只读）：出报告 + 人读清单
 node scripts/dsh-session-cleanup-scan.mjs --cwd . --json .tmp\cleanup-scan.json
@@ -165,7 +165,7 @@ node scripts/dsh-session-cleanup-apply.mjs --scan .tmp\cleanup-scan.json --apply
 
 | 项 | 值 |
 | --- | --- |
-| 扫描范围 | `D:\9_Code_Workspace\dsh-webcode-bridge`（257 条，含子代理） |
+| 扫描范围 | `<WORKSPACE>\dsh-webcode-bridge`（257 条，含子代理） |
 | `ok`（至少一轮跑完） | 164 |
 | `aborted-no-completion`（用户停止） | 22 |
 | 一轮没跑成（`prunable`） | 71 |

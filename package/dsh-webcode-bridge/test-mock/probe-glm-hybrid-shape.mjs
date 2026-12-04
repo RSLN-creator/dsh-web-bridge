@@ -1,6 +1,6 @@
 // probe-glm-hybrid-shape.mjs — 钉死 GLM「混合形状」调用为何被丢（2026-09-27）。
 //
-// 真实样本**逐字**取自 C:\Users\rsyhn\.dsh\logs\webcode-bridge-replies.glm.log
+// 真实样本**逐字**取自 <HOME>\.dsh\logs\webcode-bridge-replies.glm.log
 // （桥自己落的网页回复原文）。形状是：
 //
 //     <tool_call>pwsh

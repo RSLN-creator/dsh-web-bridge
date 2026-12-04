@@ -7,8 +7,8 @@
 //   · 文件不存在或空 → 捕获链没拦到 kimi 的流（fetch 包装失效 / 非 POST / 端点没命中）。
 //
 // 用法：${env:WEBCODE_SSE_DEBUG} 必须在**进程启动前**设好（browser-driver 构造期读）。
-//   ${env:PROBE_PROFILE}='C:/Users/rsyhn/.dsh/webcode-edge-profile/sites/kimi'
-//   ${env:WEBCODE_SSE_DEBUG}='C:/Users/rsyhn/AppData/Local/Temp/kimi-capture'
+//   ${env:PROBE_PROFILE}='<HOME>/.dsh/webcode-edge-profile/sites/kimi'
+//   ${env:WEBCODE_SSE_DEBUG}='<HOME>/AppData/Local/Temp/kimi-capture'
 //   node test-mock/real-probe-28-kimi-capture.mjs
 import fs from 'node:fs';
 import path from 'node:path';
@@ -19,7 +19,7 @@ import { serializeFirstTurn } from '../lib/agent-preset.js';
 const SITE_ID = process.env.PROBE_SITE || 'kimi';
 const SITE_URL = SITE_ID === 'zai' ? 'https://chat.z.ai/' : SITE_ID === 'doubao' ? 'https://www.doubao.com/' : 'https://www.kimi.com/';
 const PROFILE = process.env.PROBE_PROFILE
-  || ('C:/Users/rsyhn/.dsh/webcode-edge-profile/sites/' + SITE_ID);
+  || ('<HOME>/.dsh/webcode-edge-profile/sites/' + SITE_ID);
 const DEBUG_DIR = process.env.WEBCODE_SSE_DEBUG
   || path.join(os.tmpdir(), SITE_ID + '-capture');
 const PROMPT = process.env.PROBE_PROMPT || '你好，请回复两个字：收到';

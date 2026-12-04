@@ -3003,7 +3003,7 @@ git tag v0.19.61 && git push origin v0.19.61
 
 | 层 | 值 | 取证 |
 | --- | --- | --- |
-| 桌面 profile 声明 | `file:D:/9_Code_Workspace/dsh-webcode-bridge/package/dsh-webcode-bridge/dsh-webcode-bridge-0.19.61.tgz` | `~/.dsh/profiles/desktop/package.json` |
+| 桌面 profile 声明 | `file:<WORKSPACE>/dsh-webcode-bridge/package/dsh-webcode-bridge/dsh-webcode-bridge-0.19.61.tgz` | `~/.dsh/profiles/desktop/package.json` |
 | 桌面端磁盘上的客户端产物 | 0.19.63 的 `lib/client.cjs`（483,339 B / `B5ADC88A…`） | 文件实读 |
 | 桌面端磁盘上的宿主产物 | **仍是 0.19.61 的 `lib/index.js`**（本轮没换，也不需要换：修的是客户端） | 同上 |
 | 运行中宿主实读 | `build.version = 0.19.61`（`GET :8932/__webcode/status`） | 客户端热换不改宿主 |
@@ -3034,7 +3034,7 @@ $asar = 'D:\2_Download_Main\4_DeepSeek Harness_code\resources\app.asar'
 $env:ELECTRON_RUN_AS_NODE = '1'
 & 'D:\2_Download_Main\4_DeepSeek Harness_code\DeepSeek Harness.exe' --expose-internals `
   "$asar\dsh\node_modules\@deepseek-ai\dsh-desktop-host\lib\cli.js" `
-  plugin --profile desktop add 'D:\9_Code_Workspace\dsh-webcode-bridge\package\dsh-webcode-bridge\dsh-webcode-bridge-0.19.63.tgz'
+  plugin --profile desktop add '<WORKSPACE>\dsh-webcode-bridge\package\dsh-webcode-bridge\dsh-webcode-bridge-0.19.63.tgz'
 
 # ③ 核对三层一致（声明 / lockfile / 磁盘版本）
 Select-String -Path "$env:USERPROFILE\.dsh\profiles\desktop\package.json" -Pattern 'dsh-webcode-bridge'
@@ -3281,14 +3281,14 @@ attachTransport: {transport:'attach', reason:'over-limit', chars:44202, truncate
 
 ### 根因（已取证，不是猜）
 
-本沙箱把 `C:\Users\rsyhn\.dsh` **整棵树挂成只读**。写探针逐级实测：
+本沙箱把 `<HOME>\.dsh` **整棵树挂成只读**。写探针逐级实测：
 `~/.dsh`、`~/.dsh/profiles`、`~/.dsh/profiles/web`、`…/web/node_modules`、`…/node_modules/dsh-webcode-bridge`
 **全部 `Access denied`**（连建一个空文件都不行）。因此不是「插件装错了」，而是**这一层根本不可写**。
 
 ### 出路（用户侧，一条命令）
 
 ```powershell
-cd D:\9_Code_Workspace\dsh-webcode-bridge\package\dsh-webcode-bridge
+cd <WORKSPACE>\dsh-webcode-bridge\package\dsh-webcode-bridge
 dsh plugin --profile web add .\dsh-webcode-bridge-0.19.69.tgz
 # 然后**重启 dsh web**（装完不重启 = 等于没装）
 ```

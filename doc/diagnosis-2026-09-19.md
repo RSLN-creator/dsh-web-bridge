@@ -68,7 +68,7 @@ turn 按 `completed` 收束。**后果：CodeQL 与 CI 四条腿的结论在会�
 | 摩擦 | 绕过方式 |
 | --- | --- |
 | git 推送撞 OpenSSL CA 链（`unable to get local issuer certificate`） | `git -c http.sslBackend=schannel push` |
-| 沙箱拦 `C:\Users\rsyhn\.dsh` 写入，装机被拦 | 用户把审批策略改为 `never`（command/run: `permission danger-full-access`） |
+| 沙箱拦 `<HOME>\.dsh` 写入，装机被拦 | 用户把审批策略改为 `never`（command/run: `permission danger-full-access`） |
 | `ref-index` 闸门本机 FAIL / CI PASS | 环境差异（见 §0.16.10 五），消掉需人工对齐 `reference/README.md` 的 web-login 行 |
 | 后台任务标志未被 DSH 采纳（`job_list` 为空） | 改用 `*> 日志文件` + 轮询 |
 

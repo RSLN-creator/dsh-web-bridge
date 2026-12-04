@@ -93,7 +93,7 @@ z.ai 自带风控闸：站点前端在**发出 completion 请求之前**先 `awa
 ### 2.2 有头跑，人肉过闸
 
 ```powershell
-cd D:\9_Code_Workspace\dsh-webcode-bridge
+cd <WORKSPACE>\dsh-webcode-bridge
 $env:PROBE_HEADED='1'
 $env:PROBE_WAIT_MS='180000'
 node package/dsh-webcode-bridge/test-mock/zai-capture-frames.mjs

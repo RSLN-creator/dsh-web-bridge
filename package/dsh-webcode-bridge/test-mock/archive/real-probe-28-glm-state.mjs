@@ -12,7 +12,7 @@ import path from 'node:path';
 import { createBrowserDriver } from '../lib/browser-driver.js';
 
 const OUT_DIR = path.join(path.dirname(new URL(import.meta.url).pathname.replace(/^\//, '')), 'out');
-const PROFILE = 'C:/Users/rsyhn/.dsh/webcode-edge-profile/sites/glm';
+const PROFILE = '<HOME>/.dsh/webcode-edge-profile/sites/glm';
 
 const out = { at: new Date().toISOString(), attempts: [] };
 const say = (...a) => { console.log(...a); };

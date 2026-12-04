@@ -1,6 +1,6 @@
 // probe-glm-parse-replay.mjs — 用**生产解析器**逐条复算真实 GLM 回复（2026-09-27）。
 //
-// 数据来源：C:\Users\rsyhn\.dsh\logs\webcode-bridge-replies.glm.log
+// 数据来源：<HOME>\.dsh\logs\webcode-bridge-replies.glm.log
 //   —— 桥自己落的**真实网页回复原文**（note=raw reply / raw thinking, verbatim），
 //      每条头部都记了桥当时的读数 `calls=N`。
 //
@@ -15,7 +15,7 @@ import fs from 'node:fs';
 import { parseAgentReply } from '../lib/agent-preset.js';
 
 const LOG = process.env.GLM_LOG
-  || 'C:/Users/rsyhn/.dsh/logs/webcode-bridge-replies.glm.log';
+  || '<HOME>/.dsh/logs/webcode-bridge-replies.glm.log';
 
 // 与线上同形的工具表（够判定名字合法性即可）。
 const TOOLS = ['read', 'pwsh', 'glob', 'grep', 'write', 'edit', 'present', 'todo_write']

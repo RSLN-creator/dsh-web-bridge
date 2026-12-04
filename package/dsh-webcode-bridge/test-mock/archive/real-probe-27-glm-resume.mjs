@@ -27,7 +27,7 @@ import path from 'node:path';
 import { createBrowserDriver } from '../lib/browser-driver.js';
 
 const OUT_DIR = path.join(path.dirname(new URL(import.meta.url).pathname.replace(/^\//, '')), 'out');
-const PROFILE = 'C:/Users/rsyhn/.dsh/webcode-edge-profile/sites/glm';
+const PROFILE = '<HOME>/.dsh/webcode-edge-profile/sites/glm';
 const ORIGIN = 'https://chatglm.cn';
 // probe-26 刚建出来的真实会话（首轮 fresh 的产物）
 const CID = process.env.PROBE_CID || '6aa6fdf16112d633ae83e59a';

@@ -77,7 +77,7 @@ dsh web
 装完核对 `dsh.profile.bundles` 里出现了 `dsh-local-link`：
 
 ```powershell
-(Get-Content "C:\Users\rsyhn\.dsh\profiles\web\package.json" -Raw | ConvertFrom-Json).dsh.profile.bundles
+(Get-Content "<HOME>\.dsh\profiles\web\package.json" -Raw | ConvertFrom-Json).dsh.profile.bundles
 ```
 
 离线组合验证（不重启）：
@@ -331,7 +331,7 @@ dsh web
 - 已装 `dsh-local-link@1.1.1`，安装副本与 tarball 逐文件 SHA256 比对 **22/22 零差异**。
 - `dsh.profile.bundles` 已包含 `dsh-local-link`（在 `@deepseek-ai/dsh-experimental-agent-team-profile` 之后）。
 - `dsh --profile web --dump-config` 已确认 `dsh-local-link` 层与其 `diagnosticsFile` / `stateFile` 配置出现。
-- 备份：`C:\Users\rsyhn\.dsh\profiles\web\package.json.bak-2026-09-14-addplugins`、
+- 备份：`<HOME>\.dsh\profiles\web\package.json.bak-2026-09-14-addplugins`、
   `pnpm-lock.yaml.bak-2026-09-14-addplugins`、`pnpm-workspace.yaml.bak-2026-09-14-addplugins`。
 - **待用户执行**：重启 `dsh web` 后做真机配对验收（扫码 → 打开会话 → 撤销设备）。
   本会话不重启（重启会顶掉当前会话）。

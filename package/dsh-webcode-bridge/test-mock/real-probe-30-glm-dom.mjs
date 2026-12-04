@@ -19,7 +19,7 @@ import path from 'node:path';
 import os from 'node:os';
 
 const PROFILE = process.env.PROBE_PROFILE
-  || 'C:/Users/rsyhn/.dsh/webcode-edge-profile/sites/glm';
+  || '<HOME>/.dsh/webcode-edge-profile/sites/glm';
 // 默认取 glm 会话台账里最近一条真实会话（只读导航）。
 const CID = process.env.PROBE_CID || '6ab246509e6edca3f64ce306';
 const URL = 'https://chatglm.cn/main/alltoolsdetail?cid=' + encodeURIComponent(CID);

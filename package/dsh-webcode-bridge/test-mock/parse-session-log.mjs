@@ -51,7 +51,7 @@ function defaultSessionsRoot() {
 function sessionDirNameForCwd(cwd = process.cwd()) {
   const normalized = path.resolve(cwd);
   // DSH 的转义规则：非 [A-Za-z0-9_] 一律变 '-'，首尾各补一个 '-'。
-  // 真机实测：`D:\9_Code_Workspace\dsh-webcode-bridge` →
+  // 真机实测：`<WORKSPACE>\dsh-webcode-bridge` →
   //   `--D-9_Code_Workspace-dsh-webcode-bridge--`（下划线保留）。
   // 早先按 [^A-Za-z0-9] 写会把 `_` 也吃掉，目录名就对不上、一条会话都找不到。
   const esc = normalized.replace(/[^A-Za-z0-9_]/g, '-').replace(/^-+|-+$/g, '');

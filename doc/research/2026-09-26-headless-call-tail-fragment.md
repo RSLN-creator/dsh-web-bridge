@@ -32,7 +32,7 @@
 ```
 
 name":"pwsh","purpose":"查看 git 状态、远程仓库、标签与最近提交","arguments":{"command":"git status; …
-…","workdir":"D:\9_Code_Workspace\dsh-webcode-bridge```json
+…","workdir":"<WORKSPACE>\dsh-webcode-bridge```json
 {"mcp_action":"call","name":"read",…}
 ```
 

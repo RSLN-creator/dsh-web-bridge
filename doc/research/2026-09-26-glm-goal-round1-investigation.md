@@ -10,7 +10,7 @@
 
 证据链（本机实测）：
 
-1. 本会话的提示词落盘 `C:\Users\rsyhn\.dsh\webcode\sessions\session-3efcd7ec-...__glm.md` 存在且更新（说明走 webcode 桥、站点 glm）；
+1. 本会话的提示词落盘 `<HOME>\.dsh\webcode\sessions\session-3efcd7ec-...__glm.md` 存在且更新（说明走 webcode 桥、站点 glm）；
 2. 桥回复日志 `~/.dsh/logs/webcode-bridge-replies.log` 逐轮记录本会话原始回复（session=session-3efcd7ec）；
 3. `.credentials.yaml` 里只有 `DEEPSEEK_API_KEY` / `FREEHUB_AMD_5_API_KEY` / `LITTLE_DEEPSEEK_API_KEY` —— **没有任何智谱/z.ai 的 API key**；`dsh-free-models-hub-keypools.json` 为空（`{keyPools:{},targets:{}}`）；provider 快照里只有 deepseek-official 有余额（12.53 CNY）；
 4. 桥的驱动用 Playwright + 独立 Edge profile（`~/.dsh/webcode-edge-profile/sites/glm`，登录态 `loggedIn:true, basis:probe-ok`）发消息、截获网页自身的 SSE 完成流（`chatglm.cn/backend-api/assistant/stream`，GlmDecoder 解码）。

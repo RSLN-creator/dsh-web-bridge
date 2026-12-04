@@ -348,7 +348,7 @@ V1/V2 复核官全程只读他人报告，未改任何 tracked 文件。
 
 ```powershell
 # 三项适配的真机零发送回归（Lead 自建，直接对真实 profile，不拷副本）
-cd D:\9_Code_Workspace\dsh-webcode-bridge
+cd <WORKSPACE>\dsh-webcode-bridge
 node .tmp\real-lane\lead-effort-regression.mjs glm     # 期望 3/3 PASS
 node .tmp\real-lane\lead-effort-regression.mjs kimi    # 期望 2/2 PASS
 node .tmp\real-lane\lead-effort-regression.mjs doubao  # 期望 2/2 PASS

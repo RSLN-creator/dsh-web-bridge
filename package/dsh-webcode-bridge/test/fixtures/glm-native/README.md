@@ -1,6 +1,6 @@
 # GLM-5.3 真机原生调用形态（2026-09-27 抓取）
 
-来源：`C:\Users\rsyhn\.dsh\logs\webcode-bridge-replies.glm.log`（桥自己落的**真实网页回复全文**，
+来源：`<HOME>\.dsh\logs\webcode-bridge-replies.glm.log`（桥自己落的**真实网页回复全文**，
 `note=raw reply, verbatim`），站点 `glm`，会话 `session-75d52255-afd9-4642-b72d-c907c3be7687`
 （模型 `glm:glm-5.3`）。**逐字保留**，只把时间戳与记录序号写在本说明里。
 

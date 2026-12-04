@@ -100,7 +100,7 @@
 ### 4.1 已确认的前置条件（实测）
 
 ```
-C:\Users\rsyhn\.dsh\webcode-edge-profile\sites\glm\webcode-login-state.json
+<HOME>\.dsh\webcode-edge-profile\sites\glm\webcode-login-state.json
 → {"loggedIn":true,"at":1790363910649,"basis":"probe-ok","message":"页面核验：命中登录特征"}
 ```
 

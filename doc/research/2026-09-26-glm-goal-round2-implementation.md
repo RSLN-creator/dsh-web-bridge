@@ -213,7 +213,7 @@ DeepSeek 串。所以这是一条**只有上行空间**的改动。
 | 打包核对 | `node scripts/verify-pack.mjs` → **逐字相同 47/47**、接线完好、tarball 与工作树一致 |
 | 装入 web profile | `dsh plugin --profile web add <tgz>` → `node_modules/dsh-webcode-bridge/package.json` 实测 **0.19.20** |
 | 装入 headless profile | 同上 → 实测 **0.19.20** |
-| 声明同步 | 两个 profile 的 `dependencies.dsh-webcode-bridge` 均指向 `file:D:/9_Code_Workspace/dsh-webcode-bridge/dsh-webcode-bridge-0.19.20.tgz` |
+| 声明同步 | 两个 profile 的 `dependencies.dsh-webcode-bridge` 均指向 `file:<WORKSPACE>/dsh-webcode-bridge/dsh-webcode-bridge-0.19.20.tgz` |
 
 **用户必须做的一步**：**重启 `dsh web`**。安装只换了磁盘上的文件，正在跑的进程里还是旧代码 ——
 这是本项目反复记过的一条（「装完不重启 = 等于没装」）。

@@ -19,7 +19,7 @@ const OUT_DIR = path.join(path.dirname(new URL(import.meta.url).pathname.replace
 const driver = createBrowserDriver({
   siteId: 'zai',
   site: 'https://chat.z.ai/',
-  profileDir: 'C:/Users/rsyhn/.dsh/webcode-edge-profile/sites/zai',
+  profileDir: '<HOME>/.dsh/webcode-edge-profile/sites/zai',
   headless: true, requestTimeoutMs: 120_000, loginTimeoutMs: 300_000, logger: console,
 });
 

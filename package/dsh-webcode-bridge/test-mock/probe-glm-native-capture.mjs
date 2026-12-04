@@ -30,7 +30,7 @@ process.env.WEBCODE_SSE_DEBUG = CAPTURE_DIR;
 
 const SITE_ID = 'glm';
 const PROFILE = process.env.PROBE_PROFILE
-  || 'C:/Users/rsyhn/.dsh/webcode-edge-profile/sites/glm';
+  || '<HOME>/.dsh/webcode-edge-profile/sites/glm';
 const say = (...a) => console.log(...a);
 
 // 工具表：与真实会话同形的单工具，减少形状歧义。

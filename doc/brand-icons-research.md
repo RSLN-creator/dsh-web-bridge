@@ -141,7 +141,7 @@ FishLogo({ size: 20 })
 ## 5. 参考链接
 
 - DeepSeek 官方鲸鱼（本机资产）：`@deepseek-ai/dsh-client-ui-primitives` → `FISH_LOGO_PATH` / `FishLogo`
-- 官方站点标记机制：[`SiteGlyph.d.ts`](file:///C:/Users/rsyhn/AppData/Roaming/npm/node_modules/@deepseek-ai/dsh/node_modules/@deepseek-ai/dsh-client-ui-primitives/lib/types/SiteGlyph.d.ts)（simple-icons，CC0-1.0，**非**品牌官方资产）
+- 官方站点标记机制：[`SiteGlyph.d.ts`](file:///<HOME>/AppData/Roaming/npm/node_modules/@deepseek-ai/dsh/node_modules/@deepseek-ai/dsh-client-ui-primitives/lib/types/SiteGlyph.d.ts)（simple-icons，CC0-1.0，**非**品牌官方资产）
 - [Wikimedia Commons: DeepSeek logo.svg](https://commons.wikimedia.org/wiki/File:DeepSeek_logo.svg)
 - [KIMI Brand Guidelines](https://moonshotai.github.io/Branding-Guide/) · [Kimi Brand Book](https://www.kimi.com/en/resources/kimi-brand)
 - [Wikimedia Commons: Qwen Logo.svg](https://commons.wikimedia.org/wiki/File:Qwen_Logo.svg)

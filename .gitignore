@@ -142,3 +142,7 @@ wiki/
 # 与会话上下文——与 `.agent-teams/`、`.webcode-tasks/` 同一条口径：本地私有留痕，
 # 不入库。通配 `**/` 同时覆盖仓库根与 `package/dsh-webcode-bridge/` 两处。
 **/.mimosa/
+
+# 本地意图底稿：来自真实会话原话，只在本机存在，永不入库
+doc/user-voice-log.json
+doc/user-voice-log.md

@@ -19,7 +19,7 @@
 每一轮工作收尾时，重新生成用户原话记录：
 
 ```powershell
-cd D:\9_Code_Workspace\dsh-webcode-bridge
+cd <WORKSPACE>\dsh-webcode-bridge
 node scripts/user-voice-log.mjs        # 重新生成 doc/user-voice-log.md
 ```
 
@@ -64,7 +64,7 @@ node scripts/user-voice-log.mjs        # 重新生成 doc/user-voice-log.md
 改动 `package/dsh-webcode-bridge/lib/` 下任何文件后：
 
 ```powershell
-cd D:\9_Code_Workspace\dsh-webcode-bridge
+cd <WORKSPACE>\dsh-webcode-bridge
 node wiki/tools/gen-index.mjs           # 重建 wiki/modules.md + wiki/generated/modules.json
 node wiki/tools/gen-index.mjs --check   # 必须 PASS（退 0）
 ```
@@ -89,7 +89,7 @@ wiki 与 `doc/` 分工是硬的：wiki 回答**在哪/动谁/别踩什么**，`d
 ## 3. 提交前跑闸门
 
 ```powershell
-cd D:\9_Code_Workspace\dsh-webcode-bridge
+cd <WORKSPACE>\dsh-webcode-bridge
 node scripts\lint-comments.mjs        # 注释纪律（新模块必跑：首行注释 + 导出 JSDoc）
 node scripts\check-ledger.mjs         # 台账数字（版本号、测试文件数）
 node scripts\check-repo-hygiene.mjs   # BOM + doc/README.md 死链

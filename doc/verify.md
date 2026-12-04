@@ -1177,7 +1177,7 @@ LRU 512 淘汰、`lib/web-control.js:78` 确为孤儿注释）。子代理报告
 
 ## 真实任务
 
-输入：实际调用本地只读工具，读取 `D:/9_Code_Workspace/dsh-webcode-bridge/package/dsh-webcode-bridge/lib/providers.js`，列出三模型并审查，不修改文件。
+输入：实际调用本地只读工具，读取 `<WORKSPACE>/dsh-webcode-bridge/package/dsh-webcode-bridge/lib/providers.js`，列出三模型并审查，不修改文件。
 
 首次成功会话 `session-0f3bb674-e208-4db4-b506-f61c4f7bd4bf`：
 
@@ -1351,7 +1351,7 @@ by tool: { write: 43, edit: 43, pwsh: 9, exit_plan_mode: 9, send_message: 3, sub
 作为助手正文泄漏:        session-604f072a seq=156/164  ← 协议原文进了正文
 ```
 
-全域搜索（`D:\9_Code_Workspace`、`~\.dsh`、Desktop、Documents）该文件**均不存在**。
+全域搜索（`<WORKSPACE>`、`~\.dsh`、Desktop、Documents）该文件**均不存在**。
 
 > 注：打包与安装已完成（0.15.6 已装进 `~\.dsh\profiles\web`），但**运行中的进程仍是
 > 0.15.5**（`GET /__webcode/status` → `version: 0.15.5`）。在重启 DSH 之前，

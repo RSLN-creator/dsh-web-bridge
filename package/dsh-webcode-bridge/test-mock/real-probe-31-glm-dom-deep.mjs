@@ -15,7 +15,7 @@ import fs from 'node:fs';
 import path from 'node:path';
 import os from 'node:os';
 
-const PROFILE = process.env.PROBE_PROFILE || 'C:/Users/rsyhn/.dsh/webcode-edge-profile/sites/glm';
+const PROFILE = process.env.PROBE_PROFILE || '<HOME>/.dsh/webcode-edge-profile/sites/glm';
 const CID = process.env.PROBE_CID || '6aae94fde630c717fe0361a6';
 const URL = 'https://chatglm.cn/main/alltoolsdetail?lang=zh&cid=' + encodeURIComponent(CID);
 const OUT = process.env.PROBE_OUT || path.join(os.tmpdir(), 'glm-dom-deep.json');

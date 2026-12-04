@@ -156,7 +156,7 @@ try {
   reading.worktrees = await (async () => {
     try {
       const { execFileSync } = await import('node:child_process');
-      const repo = 'D:/9_Code_Workspace/dsh-webcode-bridge';
+      const repo = '<WORKSPACE>/dsh-webcode-bridge';
       const out = execFileSync('git', ['-C', repo, 'worktree', 'list', '--porcelain'], { encoding: 'utf8' });
       const res = [];
       let cur = null;

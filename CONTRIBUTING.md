@@ -22,7 +22,7 @@
 工作目录是 `package\dsh-webcode-bridge`（npm 脚本都在那儿）。
 
 ```powershell
-cd D:\9_Code_Workspace\dsh-webcode-bridge\package\dsh-webcode-bridge
+cd <WORKSPACE>\dsh-webcode-bridge\package\dsh-webcode-bridge
 pnpm test
 ```
 
@@ -39,7 +39,7 @@ pnpm test
 ### 1.1 推之前先跑这一条
 
 ```powershell
-cd D:\9_Code_Workspace\dsh-webcode-bridge
+cd <WORKSPACE>\dsh-webcode-bridge
 node scripts\ci-local.mjs          # 全量：注释纪律 + 生成物卫生 + 离线基准 + 全量单测
 node scripts\ci-local.mjs --fast   # 跳过全量单测（秒级反馈）
 ```
@@ -88,7 +88,7 @@ Error [ERR_UNKNOWN_BUILTIN_MODULE]: No such built-in module: node:sqlite
 ### 1.3 真机探针：需要已登录的 Edge，别在 CI 里跑
 
 ```powershell
-cd D:\9_Code_Workspace\dsh-webcode-bridge\package\dsh-webcode-bridge
+cd <WORKSPACE>\dsh-webcode-bridge\package\dsh-webcode-bridge
 node test-mock\real-verify.mjs            # npm run doctor：三模型 model_type + 工具闭环
 node test-mock\real-mirror-matrix.mjs --port 8931   # 右栏真机验收矩阵（CDP 附着到桥已开的 Edge）
 ```
@@ -105,12 +105,12 @@ node test-mock\real-mirror-matrix.mjs --port 8931   # 右栏真机验收矩阵�
 
 ```powershell
 # 1) 打包（在 package\dsh-webcode-bridge 下）
-cd D:\9_Code_Workspace\dsh-webcode-bridge\package\dsh-webcode-bridge
+cd <WORKSPACE>\dsh-webcode-bridge\package\dsh-webcode-bridge
 pnpm pack
 # → dsh-webcode-bridge-<版本>.tgz
 
 # 2) 校验 tarball 与工作树逐字节一致
-cd D:\9_Code_Workspace\dsh-webcode-bridge
+cd <WORKSPACE>\dsh-webcode-bridge
 node scripts\verify-pack.mjs package\dsh-webcode-bridge\dsh-webcode-bridge-<版本>.tgz
 
 # 3) 装进 profile（README 的官方路径）
@@ -209,7 +209,7 @@ node scripts\verify-pack.mjs <tarball>   # 打印「N/M 逐字相同」；不一
 ### 5.1 机检闸门：`scripts\lint-comments.mjs`
 
 ```powershell
-cd D:\9_Code_Workspace\dsh-webcode-bridge
+cd <WORKSPACE>\dsh-webcode-bridge
 node scripts\lint-comments.mjs                    # 人读输出
 node scripts\lint-comments.mjs --json             # 机读输出
 node scripts\lint-comments.mjs --max-warnings=5   # 允许最多 5 条 warn

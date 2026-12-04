@@ -487,7 +487,7 @@ function parseArgs(argv) {
  * 工作区子串 → 匹配用的正则。
  *
  * 用**子串**而不是完整路径：会话目录名里的 cwd 是转义过的（盘符与反斜杠都被压成 `-`），
- * 让人去拼转义后的字符串不现实——他看到的是 `D:\9_Code_Workspace\dsh-webcode-bridge`。
+ * 让人去拼转义后的字符串不现实——他看到的是 `<WORKSPACE>\dsh-webcode-bridge`。
  * 因此按他给的中文/英文片段去 match；正则元字符先转义，避免一个 `(` 把匹配打崩。
  */
 export function workspaceMatchers(list) {

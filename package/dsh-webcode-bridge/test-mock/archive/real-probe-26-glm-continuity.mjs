@@ -15,8 +15,8 @@ import { createBrowserDriver } from '../lib/browser-driver.js';
 import { serializeFirstTurn } from '../lib/agent-preset.js';
 
 const OUT_DIR = path.join(path.dirname(new URL(import.meta.url).pathname.replace(/^\//, '')), 'out');
-const PROFILE = 'C:/Users/rsyhn/.dsh/webcode-edge-profile/sites/glm';
-const STORE = 'C:/Users/rsyhn/.dsh/webcode-edge-profile/sites/glm/webcode-sessions-glm.json';
+const PROFILE = '<HOME>/.dsh/webcode-edge-profile/sites/glm';
+const STORE = '<HOME>/.dsh/webcode-edge-profile/sites/glm/webcode-sessions-glm.json';
 const KEY = 'probe-continuity-' + Date.now();
 
 const out = { at: new Date().toISOString(), key: KEY, steps: [] };

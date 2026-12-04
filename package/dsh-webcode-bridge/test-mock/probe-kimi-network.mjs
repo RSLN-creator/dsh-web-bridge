@@ -12,7 +12,7 @@ import fs from 'node:fs';
 
 const SITE_ID = process.env.PROBE_SITE || 'kimi';
 const SITE_URL = 'https://www.kimi.com/';
-const profileDir = 'C:/Users/rsyhn/.dsh/webcode-edge-profile/sites/' + SITE_ID;
+const profileDir = '<HOME>/.dsh/webcode-edge-profile/sites/' + SITE_ID;
 const edge = [
   'C:/Program Files (x86)/Microsoft/Edge/Application/msedge.exe',
   'C:/Program Files/Microsoft/Edge/Application/msedge.exe',

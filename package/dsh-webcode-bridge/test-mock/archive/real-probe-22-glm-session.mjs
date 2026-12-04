@@ -19,7 +19,7 @@ import { serializeFirstTurn } from '../lib/agent-preset.js';
 
 const driver = createBrowserDriver({
   siteId: 'glm', site: 'https://chatglm.cn/',
-  profileDir: 'C:/Users/rsyhn/.dsh/webcode-edge-profile/sites/glm',
+  profileDir: '<HOME>/.dsh/webcode-edge-profile/sites/glm',
   headless: true, requestTimeoutMs: 240_000, loginTimeoutMs: 300_000, logger: console,
 });
 

@@ -35,7 +35,7 @@ profile 包本身**没有运行时逻辑**——它的运行时内容就是那�
 这是本机最关键的兼容性判断，值得单独记一条。
 
 本机 DSH 核心是 **`0.1.5-rc.1`**（`dsh --version`），核心包解析根
-`C:\Users\rsyhn\.dsh\profiles\node_modules\@deepseek-ai\*` 下的
+`<HOME>\.dsh\profiles\node_modules\@deepseek-ai\*` 下的
 `dsh-agent` / `dsh-session` / `dsh-tools` / `dsh-invariants` / `dsh-typert-protocol` /
 `dsh-session-projection` / `dsh-session-persistence` / `dsh-subagent` 全是 `0.1.5-rc.1`。
 
@@ -63,7 +63,7 @@ dsh plugin --profile web add '@deepseek-ai/dsh-experimental-agent-team@0.1.5-rc.
 
 ```powershell
 foreach ($p in @('@deepseek-ai/dsh-experimental-agent-team-profile','@deepseek-ai/dsh-experimental-agent-team','@deepseek-ai/dsh-experimental-tool-agent-team')) {
-  $j = Get-Content "C:\Users\rsyhn\.dsh\profiles\web\node_modules\$p\package.json" -Raw | ConvertFrom-Json
+  $j = Get-Content "<HOME>\.dsh\profiles\web\node_modules\$p\package.json" -Raw | ConvertFrom-Json
   "$p = $($j.version)"
 }
 ```
@@ -101,7 +101,7 @@ dsh web
    且原有 11 项一个不少：
 
    ```powershell
-   (Get-Content "C:\Users\rsyhn\.dsh\profiles\web\package.json" -Raw | ConvertFrom-Json).dsh.profile.bundles
+   (Get-Content "<HOME>\.dsh\profiles\web\package.json" -Raw | ConvertFrom-Json).dsh.profile.bundles
    ```
 
 3. **离线组合验证**（不需要重启，不会 boot，不会跑 `!!js`）：
@@ -259,11 +259,11 @@ dsh web
 回滚到装之前：用备份覆盖 manifest 再 `pnpm install`。
 
 ```powershell
-Copy-Item "C:\Users\rsyhn\.dsh\profiles\web\package.json.bak-2026-09-14-addplugins" `
-          "C:\Users\rsyhn\.dsh\profiles\web\package.json" -Force
-Copy-Item "C:\Users\rsyhn\.dsh\profiles\web\pnpm-lock.yaml.bak-2026-09-14-addplugins" `
-          "C:\Users\rsyhn\.dsh\profiles\web\pnpm-lock.yaml" -Force
-cd C:\Users\rsyhn\.dsh\profiles\web; pnpm install
+Copy-Item "<HOME>\.dsh\profiles\web\package.json.bak-2026-09-14-addplugins" `
+          "<HOME>\.dsh\profiles\web\package.json" -Force
+Copy-Item "<HOME>\.dsh\profiles\web\pnpm-lock.yaml.bak-2026-09-14-addplugins" `
+          "<HOME>\.dsh\profiles\web\pnpm-lock.yaml" -Force
+cd <HOME>\.dsh\profiles\web; pnpm install
 ```
 
 ## 9. 故障排查

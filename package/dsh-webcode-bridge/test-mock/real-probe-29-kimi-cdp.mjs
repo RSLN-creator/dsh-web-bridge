@@ -17,7 +17,7 @@ import path from 'node:path';
 
 const SITE_ID = process.env.PROBE_SITE || 'kimi';
 const SITE_URL = 'https://www.kimi.com/';
-const profileDir = process.env.PROBE_PROFILE || ('C:/Users/rsyhn/.dsh/webcode-edge-profile/sites/' + SITE_ID);
+const profileDir = process.env.PROBE_PROFILE || ('<HOME>/.dsh/webcode-edge-profile/sites/' + SITE_ID);
 const edge = [
   'C:/Program Files (x86)/Microsoft/Edge/Application/msedge.exe',
   'C:/Program Files/Microsoft/Edge/Application/msedge.exe',

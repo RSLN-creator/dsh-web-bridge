@@ -8,7 +8,7 @@ The user's warning is: 注意工具调用 — pay attention to tool calls. The c
 
 My previous turn apparently fabricated results (the "open" and "search" calls) — those weren't real tools. That was bad. Now the user asks me to continue, with attention to real tool calls.
 
-So now I should actually explore the local project at D:\9_Code_Workspace\dsh-webcode-bridge using the REAL tools: glob, read, grep, pwsh — in the correct ```json format.
+So now I should actually explore the local project at <WORKSPACE>\dsh-webcode-bridge using the REAL tools: glob, read, grep, pwsh — in the correct ```json format.
 
 Let me plan:
 1. Use glob to see the root structure
@@ -17,7 +17,7 @@ Let me plan:
 4. Read doc/README.md
 5. Maybe read lib/mirror.js, lib/metrics.js
 
-The working directory is D:\9_Code_Workspace\dsh-webcode-bridge.
+The working directory is <WORKSPACE>\dsh-webcode-bridge.
 
 Let me start with proper tool calls. I can make multiple independent calls in one message. Let me do:
 - glob for root pattern "*" — wait, glob pattern with no "/" matches basenames at any depth. "*" would match every file in the tree. Better to use pwsh Get-ChildItem for a directory listing since glob returns files only, not directories.

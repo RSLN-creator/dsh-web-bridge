@@ -1,8 +1,8 @@
 # chatglm（智谱清言）工具调用：原生 vs 文本协议 —— 真实捕抓与结论
 
 > 2026-09-27。全部结论来自**真实抓包与真实流量复算**，不是推断。
-> 抓包文件：`C:\Users\rsyhn\.dsh\webcode-edge-profile\sites\glm\.sse-debug\sse-glm-1789973933106.log`
-> 真实回复日志：`C:\Users\rsyhn\.dsh\logs\webcode-bridge-replies.glm.log`
+> 抓包文件：`<HOME>\.dsh\webcode-edge-profile\sites\glm\.sse-debug\sse-glm-1789973933106.log`
+> 真实回复日志：`<HOME>\.dsh\logs\webcode-bridge-replies.glm.log`
 > 复算工具：`test-mock/probe-glm-parse-replay.mjs`、`probe-glm-hybrid-shape.mjs`、
 > `probe-glm-stream-withhold.mjs`、`verify-glm-mutation.mjs`
 

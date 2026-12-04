@@ -30,7 +30,7 @@
 | [review-guide.md](review-guide.md) | 评审指南：怎么审这份代码、常见陷阱 | 接手评审时 |
 | [progress.md](progress.md) | **进度台账**：当前走到哪、下一步是什么、已知环境约束。⚠ 97 个 `##` 小节是**倒序**堆叠的，文件顶部有 `scripts/gen-progress-index.mjs` 生成的**分节索引**（按时代分组、带行号）；索引过期会被 `--check` 拦下 | 会话开始 / 中断恢复时 |
 | [UNDERSTANDING.md](UNDERSTANDING.md) | **用户意图理解文档**：逐条写「用户原话 + 我的理解 + 核实 + 结论」，未定项集中在一节 | 动手前；对需求有疑问时 |
-| [user-voice-log.md](user-voice-log.md) | **用户原话记录**（脚本自动汇总）：用户本人发出的每一条消息，按时间去重排列；判断意图时的第一手依据 | 判断「这算不算本项目的意图」时；接手本项目前 |
+| `user-voice-log.md`（本机生成，不入库） | **用户原话记录**：`node scripts/user-voice-log.mjs` 从本机会话日志生成，含真实对话原文，只在作者本机存在；判断意图时的第一手依据 | 有本机会话日志时自行生成；仓库里没有这个文件是正常的 |
 | [diagnosis-2026-09-16.md](diagnosis-2026-09-16.md) | **全局诊断报告**：进度核对、文档卫生、#19 真根因、#22 前提推翻、#9 重定性、代码质量量化、未来框架与排期 | 想一次掌握「当前状态 + 下一步 + 已证结论」时 |
 | [tutorial-agent-teams.md](tutorial-agent-teams.md) | 官方 Agent Teams 插件教程：身份、版本锁定理由、安装、9 个工具用法、边界 | 想用/升级/排查 agent team 时 |
 | [tutorial-phone-access.md](tutorial-phone-access.md) | 手机连接 DSH 教程：选型对比、`dsh-local-link` 安装、配对、安全边界、**二维码位置（§3.5）** | 想从手机/平板访问 DSH 时 |

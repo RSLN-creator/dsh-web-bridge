@@ -69,7 +69,7 @@
 **提取方式**（可复核）：扫描已装 `dsh-client-ui-theme` 包内所有 `*.js` / `*.d.ts`，正则 `--dsw-alias-[a-z0-9-]+` 去重。
 
 ```powershell
-$base = 'C:\Users\rsyhn\AppData\Roaming\npm\node_modules\@deepseek-ai\dsh\node_modules\@deepseek-ai'
+$base = '<HOME>\AppData\Roaming\npm\node_modules\@deepseek-ai\dsh\node_modules\@deepseek-ai'
 $t = Join-Path $base 'dsh-client-ui-theme'
 Get-ChildItem $t -Recurse -File -Include *.js,*.d.ts |
   Select-String -Pattern '\-\-dsw-alias-[a-z0-9-]+' -AllMatches |

@@ -18,9 +18,9 @@
 ### 1.1 现场（实测，不是推断）
 
 ```
-C:\Users\rsyhn\.dsh\webcode-edge-profile\sites\glm\webcode-bridge.lock.json
+<HOME>\.dsh\webcode-edge-profile\sites\glm\webcode-bridge.lock.json
   {"pid":17820,"startedAt":1790373028080,"siteId":"glm","accountKey":"glm","at":1790373038325}
-C:\Users\rsyhn\.dsh\webcode-edge-profile\webcode-bridge.lock.json
+<HOME>\.dsh\webcode-edge-profile\webcode-bridge.lock.json
   {"pid":17820,"startedAt":1790373028080,"siteId":"deepseek","accountKey":"deepseek","at":1790375607296}
 ```
 

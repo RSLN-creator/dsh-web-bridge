@@ -5,7 +5,7 @@
 > 实现不变」。
 >
 > 本文件记录**逐条核对结果与依据**。基准是本机实装的
-> `@deepseek-ai/dsh@0.1.6-alpha.2`（`C:\Users\rsyhn\AppData\Roaming\npm\node_modules\@deepseek-ai\dsh`）
+> `@deepseek-ai/dsh@0.1.6-alpha.2`（`<HOME>\AppData\Roaming\npm\node_modules\@deepseek-ai\dsh`）
 > 与 `reference/deepseek-harness` 源码/文档。
 
 ## 0. 关于「renderer-v2」这个名字（如实结论）

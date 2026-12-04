@@ -68,7 +68,7 @@ $ git log origin/main..HEAD --oneline
 失败全部是同一行：
 
 ```
-EPERM: operation not permitted, mkdtemp 'C:\Users\rsyhn\AppData\Local\Temp\dsh-Rbxub0\…'
+EPERM: operation not permitted, mkdtemp '<HOME>\AppData\Local\Temp\dsh-Rbxub0\…'
 ```
 
 对照探针（同一台机器、同一个 Node 进程）：
@@ -76,7 +76,7 @@ EPERM: operation not permitted, mkdtemp 'C:\Users\rsyhn\AppData\Local\Temp\dsh-R
 | 目标目录 | `mkdtempSync` 结果 |
 | --- | --- |
 | `os.tmpdir()` = `%TEMP%`（沙箱 ACL 受限） | **EPERM** |
-| 工作区内 `D:\9_Code_Workspace\dsh-webcode-bridge\.tmp` | **OK** |
+| 工作区内 `<WORKSPACE>\dsh-webcode-bridge\.tmp` | **OK** |
 
 **因此这 3 个失败是沙箱 `%TEMP%` 的 ACL 造成，不是回归。** 反向验证：
 把 `TMPDIR`/`TEMP`/`TMP` 指到工作区 `.tmp` 后重跑全部 39 个文件 →

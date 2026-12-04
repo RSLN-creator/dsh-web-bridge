@@ -15,7 +15,7 @@
 // GLM 走内置工具而不是只回文字的话。
 //
 // 用法：
-//   $env:PROBE_PROFILE='C:/Users/rsyhn/.dsh/webcode-edge-profile/sites/glm'
+//   $env:PROBE_PROFILE='<HOME>/.dsh/webcode-edge-profile/sites/glm'
 //   node test-mock/real-probe-26-glm-frames.mjs
 import fs from 'node:fs';
 import path from 'node:path';
@@ -26,7 +26,7 @@ import { serializeFirstTurn } from '../lib/agent-preset.js';
 const SITE_ID = 'glm';
 const SITE_URL = 'https://chatglm.cn/';
 const PROFILE = process.env.PROBE_PROFILE
-  || 'C:/Users/rsyhn/.dsh/webcode-edge-profile/sites/glm';
+  || '<HOME>/.dsh/webcode-edge-profile/sites/glm';
 // 真机抓包目录（相对本文件，跨平台用 os 基准避免 URL 路径的盘符问题）
 const REPLAY_DIR = path.join(process.env.PROBE_DIR
   || path.join(os.tmpdir(), 'glm-replay'));

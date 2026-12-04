@@ -5,7 +5,7 @@
 $ErrorActionPreference = 'Stop'
 $log = Join-Path $env:USERPROFILE '.dsh\web-restart-0198.log'
 $err = Join-Path $env:USERPROFILE '.dsh\web-restart-0198-err.log'
-$bin = 'C:\Users\rsyhn\AppData\Roaming\npm\node_modules\@deepseek-ai\dsh\lib\bin.js'
+$bin = '<HOME>\AppData\Roaming\npm\node_modules\@deepseek-ai\dsh\lib\bin.js'
 
 "=== restart requested at $(Get-Date -Format o) ===" | Out-File -FilePath $log -Encoding utf8
 $conn = Get-NetTCPConnection -LocalPort 3080 -State Listen -ErrorAction SilentlyContinue

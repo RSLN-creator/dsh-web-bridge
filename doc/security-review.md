@@ -578,5 +578,5 @@ SITE_ID_RE = /^[A-Za-z0-9_-]{1,64}$/
 
 ---
 
-*本文只描述 `D:\9_Code_Workspace\dsh-webcode-bridge` 当前工作区里能读到的代码事实；
+*本文只描述 `<WORKSPACE>\dsh-webcode-bridge` 当前工作区里能读到的代码事实；
 凡标注「未能确认」的条目，请评审者以源码为准。*
