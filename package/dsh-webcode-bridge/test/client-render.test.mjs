@@ -45,6 +45,30 @@ const bridgeSrcFrom = (rel) => readFileSync(path.resolve(here, '../lib/', rel), 
  */
 const SESSION_PROPS = { sessionId: 'session-render-test' };
 
+/**
+ * 模型选择桩（0.22.6）：`ToolsSelect` 现在按「当前选中模型是否属于本插件」决定
+ * 是否渲染，判据与官方 ui-model-selection 同源——会话的 `modelSelection` 投影。
+ * 槽组件拿到的通道是 `props.useSession` / `props.useProjection`（ui-session 的
+ * BUILTIN_SOURCE 把 `session` 与 `projection` 暴露成 `use<Name>`）。
+ *
+ * 传 `null` = 宿主没提供这两个钩子（老宿主 / root 槽）⇒ 控件不渲染。
+ * 传 `{ provider, model }` = 该会话当前选中的模型。
+ *
+ * @param {{provider:string, model:string}|null} selection
+ * @returns {object} 可展开进 renderPane 的 sessionProps
+ */
+function modelSelectionProps(selection) {
+  if (selection === null || selection === undefined) {
+    return { ...SESSION_PROPS, useSession: undefined, useProjection: undefined };
+  }
+  const projection = { next: selection, lastUsed: selection };
+  return {
+    ...SESSION_PROPS,
+    useSession: (selector) => selector({ projections: { faceOf: () => projection } }),
+    useProjection: (key) => (key === 'modelSelection' ? projection : null),
+  };
+}
+
 /** 在当前进程里加载 client.cjs 并跑若干渲染周期，返回每次渲染捕获的异常。 */
 async function renderPane({ payloads, which = 'pane', sites = [], roster = null, primitiveOmit = [], waitStats = null, openMenu = false, tabParams = undefined, noTabActions = false, settingsTab = '', sessionProps = SESSION_PROPS, iconNaming = 'legacy', composerSearch = null, interact = null } = {}) {
   // 0.16.38：设置页按作用域切成「全局页 / 站点页」。站点的账户、模型、提示词三张卡
@@ -1559,7 +1583,10 @@ test('★ 0.22.4 联网搜索：选「关闭」直接写站点档；选「开启
 });
 
 test('★ 0.22.4 控制行：本地工具选择器在完全权限那行，「开启」必过官方安全确认', async () => {
-  const { errors, tree } = await renderPane({ which: 'input-tools', payloads: [{}], openMenu: true });
+  // 0.22.6：控件只在「当前选中本插件模型」时出现，判据是会话的 modelSelection 投影。
+  // 因此这里必须显式给一个 provider='webcode' 的选择——否则测的是一枚不该出现的控件。
+  const bridgeProps = modelSelectionProps({ provider: 'webcode', model: 'deepseek:deepseek' });
+  const { errors, tree } = await renderPane({ which: 'input-tools', payloads: [{}], openMenu: true, sessionProps: bridgeProps });
   assert.deepEqual(errors, [], '本地工具选择器渲染抛错');
   const text = treeText(tree);
   assert.ok(text.includes('本地工具'), '控制行里必须出现「本地工具」');
@@ -1569,7 +1596,7 @@ test('★ 0.22.4 控制行：本地工具选择器在完全权限那行，「开
   assert.ok(text.includes('关闭') && text.includes('开启'), '菜单必须列出 关闭/开启 两态');
   // 行为：选「开启」→ 官方 RiskConfirmation（确认前零写入）；确认后写入。
   const gated = await renderPane({
-    which: 'input-tools', payloads: [{}], openMenu: true,
+    which: 'input-tools', payloads: [{}], openMenu: true, sessionProps: bridgeProps,
     interact: (tree) => { findByType(tree, 'MenuStub')[0].props.onSelect('on'); },
   });
   assert.deepEqual(gated.errors, [], '选「开启」路径抛错');
@@ -1577,7 +1604,7 @@ test('★ 0.22.4 控制行：本地工具选择器在完全权限那行，「开
   assert.ok(!gated.fetchCalls.some(c => c.url.includes('/__webcode/settings') && /"toolsEnabled":\s*true/.test(c.body || '')),
     '确认之前不得写入 toolsEnabled=true');
   const confirmed = await renderPane({
-    which: 'input-tools', payloads: [{}], openMenu: true,
+    which: 'input-tools', payloads: [{}], openMenu: true, sessionProps: bridgeProps,
     interact: (tree, rerender) => {
       findByType(tree, 'MenuStub')[0].props.onSelect('on');
       const card = findByType(rerender(), 'RiskConfirmationStub')[0];
@@ -1593,12 +1620,32 @@ test('★ 0.22.4 控制行：本地工具选择器在完全权限那行，「开
   assert.ok(treeText(confirmed.tree).includes('本地工具 · 开'), '写入后触发器状态词必须翻成「开」');
 });
 
+test('★ 0.22.6 本地工具选择器：只在选中本插件网页模型时出现', async () => {
+  // 用户报障：自己模型下也不出现。根因是旧判据（sessionSites 要发过一轮才有值）。
+  // 新判据 = 会话模型选择的 provider；三种情形逐一钉住。
+  const shows = async (selection) => {
+    const { tree } = await renderPane({
+      which: 'input-tools', payloads: [{}], openMenu: true, sessionProps: modelSelectionProps(selection),
+    });
+    return treeText(tree).includes('本地工具');
+  };
+  assert.equal(await shows({ provider: 'webcode', model: 'deepseek:deepseek' }), true,
+    '选中 webcode（本插件）时必须出现');
+  assert.equal(await shows({ provider: 'webcode', model: 'glm:GLM-5' }), true,
+    '本插件的其它站点模型同样出现（判据是 provider，不是具体模型 id）');
+  assert.equal(await shows({ provider: 'deepseek-official', model: 'deepseek-v4-flash' }), false,
+    '切到原生模型必须消失');
+  assert.equal(await shows(null), false,
+    '宿主没提供 useSession/useProjection（老宿主）时不显示，也不得崩');
+});
+
 test('★ 0.22.4 降级：老宿主没有 RiskConfirmation 时回落 ToolsEnableDialog，语义完整', async () => {
   // 0.16.23 的规矩：降级不是崩溃。官方确认卡缺位时，本地工具的「开启」仍必须
   // 有确认（回落 0.22.2 的自绘 ToolsEnableDialog），联网搜索的「开启」退回直接
   // 写入（药丸时代本就没有确认）。
   const { errors, tree } = await renderPane({
     which: 'input-tools', payloads: [{}], openMenu: true, primitiveOmit: ['RiskConfirmation'],
+    sessionProps: modelSelectionProps({ provider: 'webcode', model: 'deepseek:deepseek' }),
     interact: (t) => { findByType(t, 'MenuStub')[0].props.onSelect('on'); },
   });
   assert.deepEqual(errors, [], '缺 RiskConfirmation 不得崩（降级不是崩溃）');
@@ -1751,8 +1798,12 @@ test('去臃肿：设置页密度 token 必须与调研 token 表一致，且不
   const label = grab('".hwb-row-label{');
   assert.match(label, /flex:0 0 96px/, '标签列宽应为 96px（§4.4），实际：' + label.slice(0, 160));
   assert.ok(!/0 0 128px/.test(label), '标签列宽退回 128px');
-  // 行内边距：8px（Fluent 4 的倍数，§4.4 明列）
-  assert.match(grab('".hwb-row{'), /padding:8px 0/, '行内边距应为 8px（§4.4）');
+  // 行内边距：0.22.7 起改为 12px，依据换成**官方 primitives 的实测值**——
+  // ui-primitives 的 ConfigField.module.css 是 `.field{display:flex;
+  // flex-direction:column;gap:6px;padding:12px 0}`，即官方「设置项」标准形态就是
+  // 12px 上下。此前这里钉的 8px 来自本项目自己的 §4.4 调研表；用户 2026-11-26 要求
+  // 「正文内容间距与官方对齐」，因此判据跟着换成官方读数（更权威的一手依据）。
+  assert.match(grab('".hwb-row{'), /padding:12px 0/, '行内边距应为 12px（对齐官方 ConfigField 的 padding:12px 0）');
   // 删线，用间距（Fluent 原文：spacing creates sections without having to use lines）
   assert.ok(!/\.hwb-row\{[^}]*border-bottom/.test(src), '.hwb-row 又画回了分隔线（应用间距）');
   assert.ok(!/\.hwb-site-block\{[^}]*border-bottom/.test(src), '.hwb-site-block 又画回了分隔线');
@@ -1761,13 +1812,23 @@ test('去臃肿：设置页密度 token 必须与调研 token 表一致，且不
 test('去臃肿：气泡状按钮圆角应收紧，不保留 16px 的「药丸」', async () => {
   // 同一条依据（§4.4「卡片圆角 12px」的同一取向）。注意**不能**把状态 pill
   // 一起去掉——那只 pill 是状态载体，属于「不要为了美观丢掉信息」的反面。
+  //
+  // 0.22.8：选择器带上了豁免清单（`:not(.hwb-modetrigger)` 等，见 client.cjs 的
+  // 基线规则注释）。判据要钉的是「普通按钮的圆角」，因此按**语义**定位：找那条
+  // 以 `.hwb-row button:not` 开头、以 `{...}` 结束的通用外观规则，而不是拼字面量。
   const src = bridgeSrcFrom('client.cjs');
-  const i = src.indexOf('".hwb-row button,.hwb-settings button{');
-  assert.ok(i > 0, '找不到主按钮样式');
-  const rule = src.slice(i, src.indexOf('"}', i));
+  const m0 = /"\.hwb-row button:not\(\.hwb-head-btn\)[^{]*\{([^}]*)\}"/.exec(src);
+  assert.ok(m0, '找不到主按钮样式（.hwb-row button / .hwb-settings button 的通用外观规则）');
+  const rule = m0[1];
   const m = /border-radius:(\d+)px/.exec(rule);
   assert.ok(m, '主按钮未声明 border-radius：' + rule.slice(0, 200));
   assert.ok(Number(m[1]) <= 12, '主按钮圆角 ' + m[1] + 'px 仍偏「药丸」，应与收紧后的卡片一致（≤12px）');
+  // 豁免清单必须在场：自带设计的按钮不得被这条基线同化（0.22.8 的用户症状：
+  // 工具调用按钮从 24px 胶囊变成 12px 圆角 + 4px 12px 内边距）。
+  for (const exempt of ['hwb-modetrigger', 'hwb-switch', 'hwb-act-btn', 'hwb-menu-item']) {
+    assert.ok(m0[0].includes(':not(.' + exempt + ')'),
+      `通用按钮基线缺少豁免 ${exempt} —— 它会被同化（真实渲染判据见 css-real-render.test.mjs）`);
+  }
 });
 
 /**
@@ -2134,9 +2195,15 @@ test('★ 0.19.59 账户删除：站点页每个账户行都有「删除」，�
   });
   assert.deepEqual(site.errors, [], '站点页渲染抛错：' + site.errors.map(e => e.message).join('; '));
   const text = treeText(site.tree);
-  for (const b of ['更换账户', '检测', '导入本机登录态', '独立窗口', '删除']) {
+  // 0.22.7：文案精简后（用户指令「精简『登录 检测 导入本机登录态 独立窗口 删除』
+  // 一行的长度」），可见文本变成 更换账户/检测/导入/独立窗口/删除。完整语义在
+  // 各按钮的 title 里（仍断言存在，见下一条）。
+  for (const b of ['更换账户', '检测', '导入', '独立窗口', '删除']) {
     assert.ok(text.includes(b), '账户行缺少按钮：' + b);
   }
+  // 「导入」两字太短，必须靠 title 说清它导的是什么——否则语义丢失。
+  assert.ok(/把本机浏览器里该站点的登录态导入桥/.test(src),
+    '「导入」按钮的 title 必须说清是导入本机登录态（精简可见文案不得丢语义）');
 });
 
 test('★ 0.16.37 站点目录：官方「新建终端」同款胶囊 + 右侧官方 Menu 账户展开', async () => {

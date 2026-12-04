@@ -957,7 +957,11 @@ export function apply(ctx, config = {}) {
   // 旧默认 'on'；回落链唯一真源是 web-control.js 的 thinkModeOf（站点→全局→auto）。
   // siteModeBySite 默认空 = 不动网页（GLM 任务模式，零位移）。
   const defaultConfig = { extraPrompt: '', extraPromptBySite: {}, defaultModel: 'deepseek', defaultModelBySite: {}, previewRefreshRate: 5000, thinkMode: 'on', thinkModeBySite: {}, subAgentMode: 'own', subAgentSite: 'follow', sendGapMs: 0, sendGapBasis: 'send-to-send', accounts: [], sendGapMsBySlot: {}, promptTransport: 'attach', promptTransportBySite: {}, maxConcurrentLanes: 2, searchMode: 'auto', searchModeBySite: {}, siteModeBySite: {}, // 工具总闸（0.22.2）默认**关**：纯网页会话是桥的默认态；测试 harness 用 ctx.settings 存根显式开。
-    toolsEnabled: false };
+    toolsEnabled: false,
+    // 0.22.6：设置界面按钮尺寸（仅设置界面，不波及对话区/看板）。默认 medium。
+    settingsButtonSize: 'medium',
+    // 0.22.6：左侧栏网页入口开关（与右侧栏独立；默认关，用户显式开才注册左栏入口）。
+    leftPanelEnabled: false };
   // 设置**修订号**（0.19.33）：单调递增的进程内计数器，每次 set() 自增。
   //
   // 为什么必须有它：设置面有多处读数（提示词模板 / 再教学 / 投递形态生效值）是从

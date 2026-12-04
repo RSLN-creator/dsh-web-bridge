@@ -172,13 +172,16 @@ textarea:focus, select:focus, input:focus {
 }
 textarea { min-height: 84px; font-family: inherit; line-height: 1.45; }
 
+/* 0.22.6：设置界面按钮大小统一可调。body 上的 --wc-btn-scale 由脚本按档位写入
+   （0.85 / 1 / 1.15），只作用于本页按钮，不影响其它界面。 */
+body { --wc-btn-scale: 1; }
 button.primary {
   background: #0071e3;
   color: white;
   border: none;
-  padding: 12px 20px;
+  padding: calc(12px * var(--wc-btn-scale)) calc(20px * var(--wc-btn-scale));
   border-radius: 10px;
-  font-size: 15px;
+  font-size: calc(15px * var(--wc-btn-scale));
   font-weight: 500;
   cursor: pointer;
   margin-top: 24px;
@@ -191,8 +194,8 @@ button.primary:active { background: #006edb; }
 button.mini {
   width: auto;
   margin: 0;
-  padding: 6px 12px;
-  font-size: 12px;
+  padding: calc(6px * var(--wc-btn-scale)) calc(12px * var(--wc-btn-scale));
+  font-size: calc(12px * var(--wc-btn-scale));
   font-weight: 500;
   background: #f5f5f7;
   color: #1d1d1f;
@@ -291,6 +294,29 @@ pre.preset {
   </div>
 
   <form id="settingsForm">
+    <!-- 0.22.6 分组 0: 界面偏好（按钮大小 + 左侧入口开关） -->
+    <div class="section-title"><span class="i18n-zh">界面偏好</span><span class="i18n-en">Interface preferences</span></div>
+    <div class="section-group">
+      <div class="form-row">
+        <label for="buttonSize"><span class="i18n-zh">按钮大小</span><span class="i18n-en">Button size</span></label>
+        <select id="buttonSize">
+          <option value="small" data-en="Small">小</option>
+          <option value="medium" data-en="Medium (default)">中（默认）</option>
+          <option value="large" data-en="Large">大</option>
+        </select>
+        <div class="hint"><span class="i18n-zh">仅影响本设置界面的按钮大小。</span><span class="i18n-en">Affects buttons in this settings page only.</span></div>
+      </div>
+      <div class="form-row">
+        <label for="leftPanelEnabled"><span class="i18n-zh">左侧网页入口</span><span class="i18n-en">Left sidebar web entry</span></label>
+        <div style="display:flex; gap:8px; align-items:center; flex-wrap:wrap;">
+          <label style="display:flex; gap:6px; align-items:center; font-weight:400; font-size:13px; cursor:pointer;">
+            <input type="checkbox" id="leftPanelEnabled" style="width:auto;">
+            <span class="i18n-zh">开启左栏 Web Bridge 入口（与右侧栏互不影响）</span><span class="i18n-en">Show Web Bridge entry in the left sidebar (independent of the right sidebar)</span>
+          </label>
+        </div>
+      </div>
+    </div>
+
     <!-- 分组 1: 模型与模式 -->
     <div class="section-title"><span class="i18n-zh">模型与模式</span><span class="i18n-en">Models &amp; modes</span></div>
     <div class="section-group">
@@ -326,7 +352,7 @@ pre.preset {
         </div>
         <div class="hint"><span class="i18n-zh">网页端<b>实际发送</b>的教学文本（运行时取自协议真源 <code>lib/agent-preset.js</code>，本页只展示、不撰写）；下方另有各站原生训练模板供对照。</span><span class="i18n-en">The teaching text <b>actually sent</b> to the page (taken at runtime from the protocol source of truth <code>lib/agent-preset.js</code>; this page only displays it, never writes it). Native training templates for each site below, for comparison.</span></div>
         <div class="native-spec-box">
-          <details class="native-spec-card" open>
+          <details class="native-spec-card">
             <summary><span class="i18n-zh">本桥实际教学文本</span><span class="i18n-en">What this bridge actually teaches</span> <span class="native-spec-tag"><span class="i18n-zh">取自 agent-preset.js（唯一真源）</span><span class="i18n-en">from agent-preset.js (single source of truth)</span></span></summary>
             <div class="native-spec-desc">
               <b><span class="i18n-zh">默认形状（<code>&lt;tool_call&gt;</code> 标签）—— 除 GLM / DeepSeek 外的站点：</span><span class="i18n-en">Default shape (<code>&lt;tool_call&gt;</code> tags) — every site except GLM / DeepSeek:</span></b>
@@ -655,6 +681,11 @@ pre.preset {
       document.getElementById('defaultModel').value = MODEL_IDS[data.defaultModel] || data.defaultModel || 'deepseek:deepseek';
       document.getElementById('previewRefreshRate').value = data.previewRefreshRate || 5000;
       document.getElementById('thinkMode').value = ['on', 'off', 'auto'].includes(data.thinkMode) ? data.thinkMode : 'auto';
+      // 0.22.6：界面偏好。服务端已归一化（三档 / 逐字 true），这里只按值选中并应用缩放。
+      const bs = ['small', 'medium', 'large'].includes(data.settingsButtonSize) ? data.settingsButtonSize : 'medium';
+      document.getElementById('buttonSize').value = bs;
+      document.body.style.setProperty('--wc-btn-scale', bs === 'small' ? '0.85' : bs === 'large' ? '1.15' : '1');
+      document.getElementById('leftPanelEnabled').checked = data.leftPanelEnabled === true;
       document.getElementById('subAgentMode').value = data.subAgentMode === 'share' ? 'share' : 'own';
       const subSiteEl = document.getElementById('subAgentSite');
       if (!subSiteEl.options.length) {
@@ -1131,6 +1162,9 @@ pre.preset {
       defaultModel: document.getElementById('defaultModel').value,
       previewRefreshRate: parseInt(document.getElementById('previewRefreshRate').value, 10) || 5000,
       thinkMode: document.getElementById('thinkMode').value,
+      // 0.22.6：界面偏好与原生面板同源（同样的字段名与值域）。
+      settingsButtonSize: ['small', 'medium', 'large'].includes(document.getElementById('buttonSize').value) ? document.getElementById('buttonSize').value : 'medium',
+      leftPanelEnabled: document.getElementById('leftPanelEnabled').checked === true,
       subAgentMode: document.getElementById('subAgentMode').value,
       subAgentSite: document.getElementById('subAgentSite').value || 'follow',
       sendGapMs: Math.max(0, parseInt(document.getElementById('sendGapMs').value, 10) || 0),

@@ -197,6 +197,8 @@ window.__ModuleLoader__.load({
       'login.inCached': ['已登录(缓存)', 'Signed in (cached)'],
       'login.inUnverified': ['已登录(未核验)', 'Signed in (unverified)'],
       'toolbar.refreshPage': ['刷新当前站点网页（重新加载镜像页面）', 'Reload this site\u2019s page (reload the mirror)'],
+      'toolbar.newChat': ['新开网页对话（清空本会话的网页会话绑定，下一次发送开新对话）', 'Start a new web conversation (clears this session\'s web binding; next send starts fresh)'],
+      'toolbar.newChatAria': ['新开网页对话', 'Start a new web conversation'],
       'toolbar.openWindow': ['在独立窗口中打开真实网页', 'Open the real page in a separate window'],
       'toolbar.closeWindow': ['收起独立窗口（回到无头运行）', 'Close the separate window (back to headless)'],
       'toolbar.switching': ['切换中', 'Switching'],
@@ -227,11 +229,23 @@ window.__ModuleLoader__.load({
       'account.new': ["新账号", "New account"],
       'account.suffix': [" 账号", " account"],
       'account.loginHint': ["登录会打开浏览器窗口，请在窗口内完成一次性登录，成功后自动切回无头运行。", "Signing in opens a browser window; complete the one-time sign-in there and it switches back to headless automatically."],
+      // 0.22.6 界面偏好（按钮尺寸 / 左侧入口）。
+      'setup.uiPrefs': ["界面偏好", "Interface preferences"],
+      'setup.buttonSize': ["按钮大小", "Button size"],
+      'setup.sizeSmall': ["小", "Small"],
+      'setup.sizeMedium': ["中（默认）", "Medium (default)"],
+      'setup.sizeLarge': ["大", "Large"],
+      'setup.leftPanel': ["左侧网页入口", "Left sidebar web entry"],
+      'setup.leftPanelHint': ["开启后左栏出现 Web Bridge 入口，与右侧栏互不影响", "When on, a Web Bridge entry appears in the left sidebar; independent of the right sidebar"],
       'setup.restoredGap': [" 已恢复为跟随全局间隔。", " restored to follow the global send gap."],
       'setup.restoredTransport': [" 已恢复为跟随全局投递形态。", " restored to follow the global delivery mode."],
       'setup.deepThink': ["深度思考", "Deep thinking"],
       'update.checkFailed': ["检查失败", "Check failed"],
-      'account.importTitle': ["把本机已安装浏览器里该站点的登录态导入桥 profile（读取其 cookies；无需在桥里再登录一次）", "Import this site's sign-in from your local browser into the bridge profile (reads its cookies; no second sign-in needed)"],
+      // 0.22.7：账户行五颗按钮的**可见文案**全部压到两个字（用户指令：
+      // 「精简『登录 检测 导入本机登录态 独立窗口 删除』一行的长度」）。
+      // 完整语义不进可见文本，而是进各自 title——这一行横排五颗按钮，四个字以上的
+      // 文案会把行撑到换行/变形（用户同轮还报了「框会变形」）。
+      'account.importTitle': ["把本机浏览器里该站点的登录态导入桥（读取其 cookies，无需在桥里再登录一次）", "Import this site's sign-in from your local browser into the bridge (reads its cookies; no second sign-in needed)"],
       'account.openWindowTitle': ["在独立窗口中打开该站点真实网页（可登录、可聊天，与桥共用登录态）", "Open this site's real page in a separate window (sign in, chat; shares the bridge's sign-in)"],
       'account.deleteConfirmTitle': ["确认删除该账户在本机的登录态、网页会话记录与身份缓存（不可撤销）", "Confirm deleting this account's local sign-in, web conversation records and identity cache (cannot be undone)"],
       'account.deleteTitle': ["删除该账户在本机的登录态、网页会话记录与身份缓存（不可撤销）", "Delete this account's local sign-in, web conversation records and identity cache (cannot be undone)"],
@@ -424,8 +438,8 @@ window.__ModuleLoader__.load({
       'conn.loadingFrameSuffix': [" 网页…", " page…"],
       'toolbar.openInBridge': ["在桥自带的浏览器窗口中打开此站点（这里的登录会被保存并用于自动化；官方内置浏览器是独立 iframe，在那里登录桥不会知道）", "Open this site in the bridge's own window (its sign-in is saved for automation; the built-in browser is a separate iframe and the bridge cannot see sign-ins there)"],
       'browser.downloadFailed': ["浏览器下载未成功", "Browser download did not succeed"],
-      'account.import': ["导入本机登录态", "Import local sign-in"],
-      'account.window': ["独立窗口", "Separate window"],
+      'account.import': ["导入", "Import"],
+      'account.window': ["独立窗口", "Window"],
       'account.confirmDelete': ["确认删除", "Confirm delete"],
       'account.delete': ["删除", "Delete"],
       'tools.savedOn': ["已开启。下一次发送起，网页会话将注入工具调用教学。", "On. From the next send, tool-calling instructions are injected into the web conversation."],
@@ -513,6 +527,17 @@ window.__ModuleLoader__.load({
     // 任何一个 ctx 服务，必须同时把它加回这份声明**。
     const inject = ['slots', 'sidebarRightTabs', 'sidebarRight'];
     const RELAY_PORT = 8931;
+    /**
+     * 最新 release 的**稳定地址**（0.22.7）。
+     *
+     * 为什么用 `releases/latest` 而不是拼上当前版本号：三种状态（当前/落后/检查
+     * 失败）都要能点，而拼版本号会在「落后」时指向旧版页、在「检查失败」时没有
+     * 版本号可拼。`releases/latest` 由 GitHub 解析到最新一版，是唯一在三种状态下
+     * 都成立的目标。仓库名与 `lib/update.js` 的 `GITHUB_REPO` 是同一个
+     *（`RSLN-creator/dsh-web-bridge`）——那边用于 API，这边用于跳转，两处都不可
+     * 各自硬编码两次，所以这里只写这一次的完整 URL。
+     */
+    const RELEASES_LATEST_URL = 'https://github.com/RSLN-creator/dsh-web-bridge/releases/latest';
     const relayBase = 'http://127.0.0.1:' + RELAY_PORT;
     // 每个站点一个独立源：<siteId>.localhost:<port>。
     // 站点在根路径上被镜像，pathname 与真实站点逐字一致——SPA router 基线、
@@ -1283,8 +1308,78 @@ window.__ModuleLoader__.load({
      * RiskConfirmation 在场就走它（完全权限弹窗同款），否则回落 ToolsEnableDialog；
      * 关闭（降险）直接写。
      */
+    /** 本插件注册的 provider id（providers.js 的 MODEL_PROVIDER_COMPAT_ID，只注册这一个）。 */
+    const BRIDGE_PROVIDER_ID = 'webcode';
+
+    /**
+     * 读当前会话的**模型选择**（0.22.6）。
+     *
+     * 与官方 ui-model-selection 同源：那边的 `current = projected.next ??
+     * catalog.value.default`，投影来自 `binding.session.projections.faceOf(
+     * 'modelSelection')`；槽组件在这里拿到的是 `props.useSession`（ui-session 的
+     * BUILTIN_SOURCE 把 `session` 与 `projection` 暴露成标准钩子）。
+     *
+     * 返回值三态：
+     *   · `{ provider, model }` —— 读到了；
+     *   · `null` —— 这个宿主/槽没提供 useSession（老宿主或 root 槽），调用方据此
+     *     **不显示**受此限制的控件（不猜、不默认显示）；
+     *   · `{ provider:'', model:'' }` —— 钩子在场但还没有任何选择（新会话首帧）。
+     *
+     * 为什么不自己发请求问服务端：服务端的 `sessionSites` 要「真的发过一轮」才有
+     * 值（index.js 的 rememberSessionSite），而这里要回答的是「用户此刻选的是哪个
+     * 模型」——那是会话状态，不是投递记录。问对对象，不造第二套判据。
+     *
+     * @param {object} owner 槽组件收到的 props
+     * @returns {{provider:string, model:string}|null}
+     */
+    function useSessionModelSelection(owner) {
+      const useSession = typeof owner?.useSession === 'function' ? owner.useSession : null;
+      const useProjection = typeof owner?.useProjection === 'function' ? owner.useProjection : null;
+      // hooks 必须无条件调用：两条来源都取，缺哪条就在下面按可用性挑。
+      const session = useSession ? useSession(s => s || null) : null;
+      const projection = useProjection ? useProjection('modelSelection') : null;
+      if (!useSession && !useProjection) return null;
+      // 首选持久投影的「下一次请求将用的选择」，其次「最后一次真实用过的选择」。
+      const next = projection && (projection.next || projection.lastUsed);
+      if (next && next.provider) return { provider: String(next.provider), model: String(next.model || '') };
+      // 投影还没建立（新会话首帧）：从 session 上现读一次同样的字段。
+      const live = session && session.projections && typeof session.projections.faceOf === 'function'
+        ? session.projections.faceOf('modelSelection')
+        : null;
+      const fromLive = live && (live.next || live.lastUsed);
+      if (fromLive && fromLive.provider) return { provider: String(fromLive.provider), model: String(fromLive.model || '') };
+      // 钩子在场但还没有选择：如实回空选择（调用方据此不显示本插件控件）。
+      return { provider: '', model: '' };
+    }
+
     function ToolsSelect(owner) {
       const sessionId = useCurrentSessionId(owner);
+      // 0.22.6（修正）：只在「当前选中本插件网页模型」时出现。
+      //
+      // ## 上一版错在哪（用户实测：自己模型下也不出现）
+      //
+      // 上一版用 `composer-search` 的 siteId 判「是不是本插件的会话」。那个 siteId
+      // 来自 `sessionSites`，而它**只在真的发过一轮之后**才写入（index.js 的
+      // `rememberSessionSite`，注释明写「唯一可靠的来源是真的发过一轮」）。于是
+      // 新会话 / 还没发过言的会话永远读不到 → 开关永远不出现。判据选错了对象：
+      // 「发过言」不等于「选了本模型」。
+      //
+      // ## 官方怎么判（reference/deepseek-harness，ui-model-selection）
+      //
+      // 官方模型选择器读的是 **session 的持久模型选择投影**，并回落到目录默认：
+      //   directory.ts: `const current = projected.next ?? catalog.value.default`
+      // 投影来源是 `binding.session.projections.faceOf('modelSelection')`，而槽组件
+      // 拿到的正是同一条通道 —— ui-session 的 keyedHooks 把每个投影暴露成
+      // `useProjection(key)`（index.ts 的 BUILTIN_SOURCE）。这是会话一建立就有的
+      // 状态，与有没有发过言无关。
+      //
+      // 因此这里改用 `props.useSession` 读该会话的模型选择；读不到投影时用
+      // `lastUsed`/`next` 兜底，再读不到就**不显示**（不猜、不默认显示）。
+      // 判据只认 provider：本插件的 provider id 是 `webcode`（providers.js 的
+      // `providerIdsForRegistration()` 只注册这一个）。provider 是 `webcode` ⇒
+      // 本插件的网页模型；切到 `deepseek-official` 等原生 provider ⇒ 整枚消失。
+      const modelSel = useSessionModelSelection(owner);
+      const bridgeSession = modelSel === null ? null : modelSel.provider === BRIDGE_PROVIDER_ID;
       const [on, setOn] = React.useState(null);
       const [pending, setPending] = React.useState(false);
       const [open, setOpen] = React.useState(false);
@@ -1297,6 +1392,7 @@ window.__ModuleLoader__.load({
       const [notice, setNotice] = React.useState('');
       React.useEffect(() => {
         let alive = true;
+        if (!sessionId) { setOn(null); return () => { alive = false; }; }
         api('settings').then(s => { if (alive) setOn(s.toolsEnabled === true); })
           .catch(() => { if (alive) setOn(false); });
         return () => { alive = false; };
@@ -1327,6 +1423,10 @@ window.__ModuleLoader__.load({
         }
         apply(false);
       };
+      // 0.22.6（修正）：只有「当前选中的模型属于本插件」才渲染。
+      // 判据见 useSessionModelSelection 的注释（与官方 ui-model-selection 同源的
+      // 模型选择投影，而不是「发过言落在哪个站点」）。
+      if (bridgeSession !== true) return null;
       const label = on === null ? t('tools.reading') : on ? t('tools.onShort') : t('tools.offShort');
       const trigger = h('button', {
         type: 'button',
@@ -2173,6 +2273,13 @@ window.__ModuleLoader__.load({
       const [toolsSaved, setToolsSaved] = React.useState(false);
       const [toolsNotice, setToolsNotice] = React.useState('');
       const [toolsDialogOpen, setToolsDialogOpen] = React.useState(false);
+      // 0.22.6：设置界面按钮尺寸（small/medium/large，默认 medium）——只作用于本设置
+      // 面板，不改对话区/看板。草稿/已保存/提示与其它设置同一套三件套。
+      const [buttonSize, setButtonSize] = React.useState('medium');
+      const [buttonSizeSaved, setButtonSizeSaved] = React.useState('medium');
+      // 0.22.6：左侧栏网页入口开关（与右侧栏独立；默认关）。
+      const [leftPanelEnabled, setLeftPanelEnabled] = React.useState(false);
+      const [leftPanelSaved, setLeftPanelSaved] = React.useState(false);
       // 0.19.96（task-8/12）：**站点级**「深度思考」覆盖（thinkModeBySite）与 GLM 任务模式
       // （siteModeBySite）。与全局 thinkMode 是两条独立设置：站点档优先、未配 = 跟随全局；
       // 任务模式没有全局档（站点专属语义），默认空 = 不改网页（零位移）。
@@ -2344,6 +2451,11 @@ window.__ModuleLoader__.load({
           // 前端不自己造默认值——两侧各造一份默认时，面板显示与真实行为会分叉。
           const te = s.toolsEnabled === true;
           setToolsEnabled(te); setToolsSaved(te);
+          // 0.22.6：与服务端 GET settings 同一条归一化（三档 / 逐字 true），前端不自造默认。
+          const bs = ['small', 'medium', 'large'].includes(s.settingsButtonSize) ? s.settingsButtonSize : 'medium';
+          setButtonSize(bs); setButtonSizeSaved(bs);
+          setLeftPanelEnabled(s.leftPanelEnabled === true);
+          setLeftPanelSaved(s.leftPanelEnabled === true);
           // 槽级间隔：原样取回（服务端已归一化过，非法值不会落盘）。
           // 这里**不**在前端补默认值——「没配」与「配了 0」是两件事，前者应当
           // 回落到站点/全局档，后者是明确的「这个槽不等待」。
@@ -2695,7 +2807,14 @@ window.__ModuleLoader__.load({
         return 'warn';
       };
       const healthLabel = (h) => h === 'ok' ? '全部账户可用' : h === 'bad' ? '全部账户不可用' : '部分账户可用';
-      return h('section', { className: 'hwb-settings' },
+      // 0.22.6：按钮尺寸只作用于本设置面板。把三档映射成 CSS 变量，样式表里所有
+      // 按钮（.hwb-update-btn / .hwb-repo-link / .hwb-settings-tab / .hwb-retry /
+      // 通用 button 等）按 --hwb-btn-scale 缩放 padding/字号，不波及对话区/看板。
+      const btnScale = buttonSize === 'small' ? 0.85 : buttonSize === 'large' ? 1.15 : 1;
+      return h('section', {
+        className: 'hwb-settings hwb-btn-size-' + buttonSize,
+        style: { '--hwb-btn-scale': String(btnScale) },
+      },
         // ---- 顶部：品牌标记 + 名称 + 版本 + 更新 + GitHub（0.19.39）---------
         //
         // 用户原话：「参考 dsh-store 的设置界面顶部『插件市场 / dsh-market /
@@ -2715,22 +2834,38 @@ window.__ModuleLoader__.load({
             h('span', { className: 'hwb-brand-mark', 'aria-hidden': 'true' }, h(DwbMarkColor, { size: 20 })),
             h('h2', null, 'Harness Web Bridge')),
           h('span', { className: 'hwb-head-actions' },
+            // 0.22.7：版本号改成**可点链接**，统一指向最新 release（用户要求
+            // 「把这三个版本号做成可跳转的链接，统一关联到最新的 release」）。
+            // 三种形态（当前/落后/未知）都指向**同一个**地址：releases/latest ——
+            // 那条地址永远解析到最新一版，因此落后时点它就能拿到更新，当前时点它
+            // 就是本版页面，语义不会随状态漂移（不像写死版本号会 404）。
             updateInfo
-              ? h('span', {
+              ? h('a', {
                 className: 'hwb-version',
-                // 0.19.61：文案里的数据源从「registry」改成「GitHub Releases」。
-                // 0.19.56 已把更新源换成 Releases，而这三句 title 仍写着 registry——
-                // 用户在排障时被这三句话引到错的源上（本项目对「显示与实现不一致」
-                // 记过多次：说 A 做 B 比不说更难查）。状态枚举本身没变。
+                href: RELEASES_LATEST_URL,
+                target: '_blank', rel: 'noreferrer noopener',
                 title: updateInfo.status === 'outdated'
-                  ? '当前 v' + updateInfo.current + '，GitHub Releases 上是 v' + updateInfo.latest
+                  ? '当前 v' + updateInfo.current + '，GitHub Releases 上是 v' + updateInfo.latest + '（点击打开最新 release）'
                   : updateInfo.status === 'current'
-                    ? t('update.onGithub') + ' v' + (updateInfo.latest || updateInfo.current)
-                    : '检查失败：' + (updateInfo.reason || '未知原因'),
+                    ? t('update.onGithub') + ' v' + (updateInfo.latest || updateInfo.current) + '（点击打开该 release）'
+                    : '检查失败：' + (updateInfo.reason || '未知原因') + '（点击仍可打开 release 列表）',
               }, 'v' + updateInfo.current + (updateInfo.status === 'outdated' ? ' → v' + updateInfo.latest : ''))
-              : (build?.version ? h('span', { className: 'hwb-version' }, 'v' + build.version) : null),
+              : (build?.version
+                ? h('a', {
+                  className: 'hwb-version',
+                  href: RELEASES_LATEST_URL,
+                  target: '_blank', rel: 'noreferrer noopener',
+                  title: '点击打开最新 release',
+                }, 'v' + build.version)
+                : null),
+            // 0.22.7：两颗按钮**等宽等高**（此前两框大小不一致，见样式表同名注释）。
+            // 上一版它们只有 padding，宽度随文案长度走（「检查更新」4 字 vs 「GitHub」
+            // 6 字符），于是两个框一大一小。现在给它们同一个 `min-width` 与固定的
+            // `height`，文字居中；两者共用 `.hwb-head-btn` 这一个基线类，形状只由
+            // 那一处决定——不靠两处各写一遍再对齐。
             h('button', {
-              type: 'button', className: 'hwb-update-btn' + (updateInfo?.status === 'outdated' ? ' primary' : ''),
+              type: 'button',
+              className: 'hwb-head-btn hwb-update-btn' + (updateInfo?.status === 'outdated' ? ' primary' : ''),
               disabled: updating || updateCheckedLoading,
               title: updateInfo?.status === 'outdated'
                 ? '安装 v' + updateInfo.latest + '（装完需要重启 dsh web）'
@@ -2739,7 +2874,7 @@ window.__ModuleLoader__.load({
             }, updating ? '更新中…' : updateCheckedLoading ? '检查中…'
               : updateInfo?.status === 'outdated' ? '更新到 v' + updateInfo.latest : '检查更新'),
             h('a', {
-              className: 'hwb-repo-link',
+              className: 'hwb-head-btn hwb-repo-link',
               href: 'https://github.com/RSLN-creator/dsh-web-bridge',
               target: '_blank', rel: 'noreferrer noopener',
               title: t('setup.openGithub'),
@@ -2755,6 +2890,10 @@ window.__ModuleLoader__.load({
         // 0.22.4：说明句压到一行（用户口径：界面描述对齐官方「浏览会话工作区的文件」
         // 那种量级，约 10–20 字）。能省的是修辞，不能省的是「右侧是真网页」这个事实。
         h('p', { className: 'hwb-lead' }, t('setup.lead')),
+
+        // 0.22.7：界面偏好卡**移到提示词输入框（全局指令）下面**（用户指令
+        // 「把设置里你新加的那个界面编号放到提示词输入框下面」）。见本文件
+        // 全局指令卡之后的同名注册处——这里不再重复渲染。
 
         // ---- 站点 tab 条（0.16.33，0.16.38 改为滚轮横向滚动）------------------
         //
@@ -3178,8 +3317,10 @@ window.__ModuleLoader__.load({
         //「默认且不可关」。它是用户明确要求的，不是顺手删的；安全姿态记录见
         // doc/security-review.md 与 doc/settings-copy.md 的对应条目。
 
-        !settingsTab && h('div', { className: 'hwb-card' },
-          h('h3', { className: 'hwb-group first' }, t('setup.speedAndWait')),
+        // 0.22.6 精简：诊断读数（等待/速度/会话丢失）折叠收纳，默认收起。数据仍走
+        // 同一端点、不删功能，但不再占据全局页首屏——用户要的是设置项，不是仪表盘。
+        !settingsTab && h('details', { className: 'hwb-card hwb-fold' },
+          h('summary', { className: 'hwb-group first' }, t('setup.speedAndWait')),
           // 0.15.10 曾以「重复」为由删掉这里的等待统计。0.16.39 加回来的是**不同**
           // 一块：两本账并排的只读总览（本会话 / 历史累计）+ 平均每次 + 限流重试，
           // 这些数在药丸点开的小面板里放不下。数据仍走同一个 /wait-stats 端点、
@@ -3265,13 +3406,51 @@ window.__ModuleLoader__.load({
           h('p', { className: 'hwb-hint' }, t('prompt.globalNote')),
           h(GlobalPrompt, { onRevision: applyRevision })),
 
+        // ---- 全局页：界面偏好（0.22.6 建卡；0.22.7 移到全局指令之后）------------
+        // 用户 2026-11-26 指令：「把设置里你新加的那个界面编号放到提示词输入框下面」。
+        // 它曾是顶部第一张卡，现在紧跟全局指令的文本框——两者都是「写到网页里的
+        // 内容/看着界面的偏好」，放在一起读起来连贯，也不再占首屏。
+        !settingsTab && h('div', { className: 'hwb-card' },
+          h('h3', { className: 'hwb-group first' }, t('setup.uiPrefs')),
+          h('div', { className: 'hwb-row' }, h('span', { className: 'hwb-row-label' }, t('setup.buttonSize')),
+            h('div', { className: 'hwb-row-main' },
+              h('select', {
+                className: 'hwb-model-select', value: buttonSize, disabled: pending,
+                onChange: e => setButtonSize(e.target.value === 'small' || e.target.value === 'large' ? e.target.value : 'medium'),
+              },
+                h('option', { value: 'small' }, t('setup.sizeSmall')),
+                h('option', { value: 'medium' }, t('setup.sizeMedium')),
+                h('option', { value: 'large' }, t('setup.sizeLarge'))),
+              h('button', {
+                disabled: pending || buttonSize === buttonSizeSaved,
+                onClick: () => saveSetting('settingsButtonSize', buttonSize, r => {
+                  const v = r?.settingsButtonSize || 'medium';
+                  setButtonSize(v); setButtonSizeSaved(v);
+                }),
+              }, t('common.save')))),
+          h('div', { className: 'hwb-row' }, h('span', { className: 'hwb-row-label' }, t('setup.leftPanel')),
+            h('div', { className: 'hwb-row-main' },
+              h('button', {
+                type: 'button', role: 'switch', 'aria-checked': leftPanelEnabled,
+                className: 'hwb-switch' + (leftPanelEnabled ? ' on' : ''),
+                disabled: pending,
+                onClick: () => saveSetting('leftPanelEnabled', !leftPanelEnabled, r => {
+                  const v = r?.leftPanelEnabled === true;
+                  setLeftPanelEnabled(v); setLeftPanelSaved(v);
+                }),
+              }),
+              h('span', { className: 'hwb-tools-state' + (leftPanelEnabled ? ' on' : '') },
+                leftPanelEnabled ? t('tools.stateOn') : t('tools.stateOff')),
+              h('span', { className: 'hwb-hint' }, t('setup.leftPanelHint'))))),
+
         // ---- 全局页：首轮提示词模板总览（0.16.38）---------------------------
         //
         // 站点页只给该站点那一行与文件入口；这里给一张**全站点对照表**：每行一个
         // 站点 + 它实际使用的协议 + 该站点的提示词文件路径。要看某个站点此刻真的
         // 在教什么，展开对应站点页的只读模板即可（那是唯一正本）。
-        !settingsTab && h('div', { className: 'hwb-card' },
-          h('h3', { className: 'hwb-group first' }, t('prompt.firstReadonly')),
+        // 0.22.6 精简：全站点协议对照表折叠收纳（正本在站点页只读模板）。
+        !settingsTab && h('details', { className: 'hwb-card hwb-fold' },
+          h('summary', { className: 'hwb-group first' }, t('prompt.firstReadonly')),
           h('p', { className: 'hwb-hint' }, t('prompt.firstReadonlyNote')),
           h(PromptSection, { revision: settingsRevision })),
         relay?.lastError ? h('p', { role: 'alert', className: 'hwb-hint' }, t('relay.lastError') + relay.lastError) : null,
@@ -4059,8 +4238,35 @@ window.__ModuleLoader__.load({
      * 后，同一次页面加载内探活只跑一次；「重试」按钮仍传 force 强制重探。
      */
     const siteProbeCache = new Map(); // siteId → { reachable, status, reason, ms, at }
+    /**
+     * 探活结果的**复用时长**（0.22.8，打开速度）。
+     *
+     * 实测（本机，`site-probe` 各站点真实 GET /）：可达站 183–1165ms，不可达站各
+     * **5s 超时**（gemini/grok/chatgpt 实测 5036–5066ms），中位数 656ms。旧实现
+     * 缓存**永不过期**，但有第二个毛病：`probeSite` 命中缓存时不看时刻，于是
+     * 「刚才不可达」会让一个已经恢复的站点在整个页面生命周期内都打不开；
+     * 反过来，可达站也不该每次切标签都重问一遍。
+     *
+     * 分档（同一张表，两个结论各自的合理时效）：
+     *   · 可达 → 10 分钟。站点可达性变化很慢，重复确认没有价值。
+     *   · 不可达 → 30 秒。网络/代理恢复后用户马上就能再试成功；同时不至于让
+     *     每次切标签都白等一次 5s 超时。
+     *
+     * 「重试」按钮仍传 force，任何时候都能立刻真探。
+     */
+    const PROBE_TTL_OK_MS = 10 * 60_000;
+    const PROBE_TTL_FAIL_MS = 30_000;
+    /** 该缓存条目此刻是否还能用（含时效判定）。 */
+    const probeCacheFresh = (entry, now = Date.now()) => {
+      if (!entry) return false;
+      const ttl = entry.reachable === false ? PROBE_TTL_FAIL_MS : PROBE_TTL_OK_MS;
+      return now - (entry.at || 0) < ttl;
+    };
 
-    function Conversation({ browserSrc, onSplit, onFloat, siteId: controlledSite, slot: controlledSlot }) {
+    function Conversation({ browserSrc, onSplit, onFloat, siteId: controlledSite, slot: controlledSlot, sessionId: handedSessionId }) {
+      // 0.22.6：会话身份用于把 iframe 绑到当前 DSH 会话的网页会话地址（session-view）。
+      // 右侧标签槽未必注入 useSessions，因此优先用上层显式传入的 sessionId。
+      const sessionId = handedSessionId || null;
       const [siteId, setSiteId] = React.useState(() => {
         const handed = pendingPaneSite;
         pendingPaneSite = null;
@@ -4132,6 +4338,9 @@ window.__ModuleLoader__.load({
       // 旧实现每次挂载都重设 src（?ts= 时间戳）——侧栏每开合一次就整页重载，
       // 站点应用初始化要好几秒，用户看到的就是「退出视图回去都要加载很久」。
       const [frames, setFrames] = React.useState({});   // siteId → { src, ready, status }
+      // 0.22.6：当前会话的网页会话路径（由 session-view 现算），iframe 指向它而不是
+      // 站点根——这样右侧网页就是 DSH 会话所在的那条对话。null = 还没读到（用根）。
+      const [sessionPath, setSessionPath] = React.useState(null);
       const [connectError, setConnectError] = React.useState('');
       const [winBusy, setWinBusy] = React.useState(false);
       const [winOpen, setWinOpen] = React.useState({}); // siteId → window 聚合
@@ -4245,9 +4454,10 @@ window.__ModuleLoader__.load({
       // 判据一律走缓存本体，两者不共用同一份引用。
       const [probes, setProbes] = React.useState({});     // siteId → { reachable, status, reason, ms, at }
       const probeSite = React.useCallback((sid, force) => {
-        // 命中会话级缓存（0.19.52，见 siteProbeCache 声明处）直接回——面板重挂
-        // 不再串行重跑探活；force（「重试」按钮）仍然真探。
-        if (!force && siteProbeCache.has(sid)) return Promise.resolve(siteProbeCache.get(sid));
+        // 命中且**未过期**才直接回（0.22.8：旧实现不判时刻，于是一个刚恢复的站点
+        // 在整个页面生命周期内都打不开）。force（「重试」按钮）仍然真探。
+        const cached = siteProbeCache.get(sid);
+        if (!force && probeCacheFresh(cached)) return Promise.resolve(cached);
         return api('site-probe', { siteId: sid }, 30000)
           .then(r => { siteProbeCache.set(sid, r); setProbes(prev => ({ ...prev, [sid]: r })); return r; })
           .catch(() => null);
@@ -4263,10 +4473,43 @@ window.__ModuleLoader__.load({
           // 取 `accountSlot`（活状态，会随二级菜单切号而变化）而不是 `controlledSlot`
           // （只是初值/受控入参）——否则在同一个标签里切换到账户2 时，src 仍停在
           // 账户1 的源上，用户看到的又是「选了账户2、界面还是账户1」。
-          const src = siteBase(sid, accountSlot) + (force ? '?__wc_reload=' + Date.now() : '');
+          const base = siteBase(sid, accountSlot);
+          // 0.22.6：把会话路径挂到镜像源上（镜像按 pathname/search 逐字代理）——
+          // 有形状站点是会话深链，无形状站点是落地锚；都回根时保持旧形状。
+          const p = sessionPath && sessionPath !== '/' ? sessionPath.replace(/^\//, '') : '';
+          const src = base + (p ? p : '') + (force ? '?__wc_reload=' + Date.now() : '');
           return { ...prev, [sid]: { src, ready: false, status: null } };
         });
-      }, [browserSrc, accountSlot]);
+      }, [browserSrc, accountSlot, sessionPath]);
+      // 0.22.6：读本会话的网页会话地址；站点或会话变了就跟着变。4s 轮询跟状态同频，
+      // 因为 DSH 会话首轮发出后才有 siteId/sessionSlot，早于此只能拿到根。
+      React.useEffect(() => {
+        let alive = true;
+        const pull = () => api('session-view', sessionId ? { sessionId } : {})
+          .then(r => {
+            if (!alive || !r || !r.ok) return;
+            // 只跟随当前站点的会话路径，避免切站点时把别的站点的 path 挂过来。
+            if (r.siteId && r.siteId !== siteId) return;
+            const p = r.path || '/';
+            setSessionPath(prev => prev === p ? prev : p);
+          }).catch(() => {});
+        pull();
+        const timer = setInterval(pull, 4000);
+        return () => { alive = false; clearInterval(timer); };
+      }, [sessionId, siteId]);
+      React.useEffect(() => {
+        if (sessionPath !== null && siteId && frames[siteId]) ensureFrame(siteId, true);
+      }, [sessionPath]);
+      //
+      // 0.22.7（打开速度）：只在**已经有 frame** 时重建。旧写法无条件
+      // `ensureFrame(siteId, true)`，于是新标签打开时先按 sessionPath=null 挂了一次
+      // 站点根，4s 内 sessionPath 解析出真实会话地址后又强制重载一次——同一页面
+      // 加载两遍（第二遍把第一遍的绘制扔掉），用户感知就是「打开要等两次」。
+      // 现在首次挂载交给下面那条 effect（它已经等到 sessionPath 就读一次），这里
+      // 只负责「已经显示着旧会话地址」的那一半。
+      React.useEffect(() => {
+        if (sessionPath !== null && siteId && frames[siteId]) ensureFrame(siteId, true);
+      }, [sessionPath]);
       React.useEffect(() => {
         let alive = true;
         setConnectError('');
@@ -4275,17 +4518,37 @@ window.__ModuleLoader__.load({
         // and briefly boot a browser before its guide state arrives.
         if (!siteStatuses[siteId] || frames[siteId] || shouldGuide(siteStatuses[siteId])) return () => { alive = false; };
         (async () => {
-          // 先探活再连：站点本机不可达时（chatgpt/claude 403、网络不通的 gemini）
-          // 不启动浏览器、不挂 iframe，直接给可解释的引导页——旧实现会为每个
-          // tab 挂一个注定失败的 iframe 并常驻保活，用户只看到裸错误页。
+          // ---- 0.22.7：先挂 iframe，再后台 connect（打开速度）------------------
+          //
+          // 旧顺序是「探活（≤30s）→ connect（≤90s，含 Chromium 冷启动）→ 才挂
+          // iframe」，于是首绘被两段串行等待白白挡住：面板显示「正在连接该站点
+          // 网页…」，而镜像其实早就能出画面。
+          //
+          // 事实依据：iframe 的 src 是**本机镜像源**（`siteBase`），镜像把请求直接
+          // 代理给站点、并持有自己的 cookie 转发——它**不需要**驱动的 Playwright
+          // 浏览器先启动。两件事因此可以并行：先让网页出现，连接在后台补上
+          //（connect 的作用是启动驱动、判定登录态，服务于「发送」而不是「显示」）。
+          //
+          // 判据保留：探活确认**不可达**时仍然不挂 iframe（否则是一张注定失败的
+          // 裸错误页，还常驻保活占资源）——只是把「可达时的等待」从首绘路径上撤掉。
           const probe = await probeSite(siteId);
           if (!alive) return;
           if (probe && probe.reachable === false) return;
+          // 0.22.8（打开速度）：**不再**等 sessionPath 才挂 frame。
+          //
+          // 上一版为了避开「先挂站点根、再整页重载」的双加载，在这里 `await
+          // waitForSessionPath()`（上限 1200ms）。那笔账算反了：它是**在首绘路径上
+          // 多等一次**，而双加载的代价只是一次后台重绘。用户报「开启速度非常慢」，
+          // 任何在出画面前面的 await 都必须干掉。
+          //
+          // 现在的顺序：探活（有 10 分钟缓存，通常 0ms）→ 立刻挂 frame → connect
+          // 后台跑。sessionPath 晚到时由下面那条 effect 静默重建（只对已有 frame
+          // 生效，避免首帧双加载的竞态）。
+          if (alive) ensureFrame(siteId);
           try {
             // 带上槽（0.16.35）：`{siteId, slot}` 是后端**既有**入参形状（web-control 的
             // connect 分支），默认槽不传 slot，请求体逐字回到 `{siteId}`。
             await api('connect', accountSlot ? { siteId, slot: accountSlot } : { siteId }, 90000);
-            if (alive) ensureFrame(siteId);
           } catch (e) { if (alive) setConnectError(e.message); }
         })();
         return () => { alive = false; };
@@ -4305,6 +4568,15 @@ window.__ModuleLoader__.load({
         // 重载同时重探：站点可能刚从「网络不通」恢复（或反之），只换 src 会一直
         // 拿上一次的结论。
         probeSite(siteId, true).then(p => { if (!p || p.reachable !== false) ensureFrame(siteId, true); });
+      }
+      // 0.22.6：新开网页对话 —— 只重置「本 DSH 会话 ↔ 网页会话」的绑定并把 iframe
+      // 拉回站点根；DSH 会话本身由宿主创建，这里不冒充创建会话。
+      async function newChat() {
+        setConnectError('');
+        try {
+          const r = await api('session-new', sessionId ? { sessionId, siteId } : { siteId });
+          if (r && r.ok) { setSessionPath('/'); ensureFrame(siteId, true); }
+        } catch (e) { setConnectError(e.message); }
       }
       const active = frames[siteId];
       const frameBlocked = Number(active?.status) >= 400;
@@ -4436,6 +4708,10 @@ window.__ModuleLoader__.load({
           // 的线框图标。字符字形随字体变、光学粗细不一致，与官方那排 15px 线框图标
           // 并排时一眼能看出不是一套（用户：「那些功能的图标有点不符合整体审美」）。
           h('div', { className: 'hwb-toolbar-actions' },
+            h('button', {
+              className: 'hwb-act-btn', title: t('toolbar.newChat'),
+              'aria-label': t('toolbar.newChatAria'), onClick: newChat,
+            }, h(IconCodeOutline16, { size: 15 })),
             h('button', {
               className: 'hwb-act-btn', title: t('toolbar.refreshPage'),
               'aria-label': t('toolbar.refreshAria'), onClick: reloadFrame,
@@ -4578,7 +4854,36 @@ window.__ModuleLoader__.load({
       // 注：client 插件是单文件 bundle（__ModuleLoader__ 的 require 只认平台
       // 种子与已注册包，不支持相对路径），CSS 只能内联。
       style.textContent = [
+        // 0.22.6 左栏中央面板：铺满可用高度，复用右栏目录/会话组件，不引入新视觉。
+        ".hwb-left-panel{display:flex;flex-direction:column;min-height:0;height:100%;box-sizing:border-box;padding:12px;gap:10px}",
+        ".hwb-left-panel-head{display:flex;align-items:center;gap:10px;font-size:var(--dsh-content-font-size-secondary,13px);color:var(--dsw-alias-label-secondary,inherit)}",
         ".hwb-settings{max-width:760px;padding:20px;color:inherit;display:flex;flex-direction:column;gap:14px}",
+        // 0.22.6（修正）：按钮大小只做**等比缩放**，绝不改写各按钮自己的基线。
+        //
+        // 上一版在这里写了一条 `.hwb-settings button{font-size:12px;padding:5px 12px;
+        // min-height:26px}`，把六类本来各自量过的按钮压成同一套：`.hwb-update-btn`
+        // 原 2px 8px、`.hwb-settings-tab` 原 5px 12px、`.hwb-retry` 原高 30px、
+        // `.hwb-btn-primary` 原 5px 14px、`.hwb-menu-item` 原 6px 10px。结果是把
+        // 「一颗合适的宽度」套给了全部，把其余撑坏/压扁——那不是统一，是覆盖。
+        //
+        // 现在只提供缩放因子，基线留在各按钮自己的规则里（`calc(原值 * scale)`），
+        // 因此任一颗按钮的形状在任一档位下都与它原本的形状相似，只有整体大小不同。
+        //
+        // 两条不写死的原则：
+        //   · **宽度一律不写**。按钮宽度由 padding 与内容决定；写死宽度的结果就是
+        //     上一版那种「都变成同一个宽度」。`.hwb-menu-item` 是 `width:100%`，
+        //     它本来就该横贯菜单，缩放只作用于它的内边距与字号。
+        //   · **无类名按钮也必须在场**（保存/取消这类由宿主或本文件直接写出的
+        //     `<button>`）。漏掉它们等于「同一排里两颗按钮只有一颗跟着缩放」——
+        //     实测证据：0.22.6 上一版的量测里 plainSave 恒 56px 而别的按钮在变。
+        //     那条兜底规则只给**没有专属类名**的按钮用（:not 列出全部已具名者），
+        //     因此不会覆盖上面任何一条基线。
+        // 0.22.7：顶部两颗动作按钮共用 `.hwb-head-btn` 基线，缩放因此也只作用一处
+        //（min-width/height/padding/字号）；两条外观类不再各写尺寸。
+        // 0.22.7：按钮缩放的**全部**规则移到了样式表末尾（见 `.hwb-btn-scale` 段）。
+        // 原因：基线规则（普通 button 的外观）在本表**后面**，同优先级下后者胜——
+        // 缩放若留在原处会被基线覆盖，表现为「切了档位但按钮没变」。末尾那段因此
+        // 也是这条纪律的唯一持有者：**缩放永远排在所有基线之后**。
         ".hwb-settings h2{font-size:20px;font-weight:500;line-height:28px;letter-spacing:0;margin:0 0 2px}",
         // 标题行：h2 在左、项目链接在右。`margin:0 0 2px` 移到 h2 上（上面那条），
         // 这里只负责两端对齐，避免 h2 的 margin 把这一行撑高。
@@ -4588,12 +4893,32 @@ window.__ModuleLoader__.load({
         ".hwb-brand{display:inline-flex;align-items:center;gap:8px;min-width:0}",
         ".hwb-brand-mark{display:inline-flex;align-items:center;justify-content:center;flex:none}",
         ".hwb-head-actions{display:inline-flex;align-items:center;gap:8px;flex:none;flex-wrap:wrap}",
-        ".hwb-version{font-size:var(--dsh-content-font-size-secondary,13px);line-height:calc(18px + var(--dsh-content-font-delta-secondary,0px));color:var(--dsw-alias-label-secondary,inherit);font-variant-numeric:tabular-nums;white-space:nowrap}",
+        ".hwb-version{font-size:var(--dsh-content-font-size-secondary,13px);line-height:calc(18px + var(--dsh-content-font-delta-secondary,0px));color:var(--dsw-alias-label-secondary,inherit);font-variant-numeric:tabular-nums;white-space:nowrap;text-decoration:none;border-radius:6px;padding:1px 4px;margin:0 -4px;transition:background .12s ease,color .12s ease}",
+        // 0.22.7：版本号是链接（指向 releases/latest），因此要有可点的视觉反馈。
+        // 用底纹而不是下划线：这一行已经有三颗胶囊，再加一条下划线更乱。
+        "a.hwb-version:hover{color:var(--dsw-alias-label-primary,inherit);background:var(--dsw-alias-interactive-bg-hover,#8882)}",
+        "a.hwb-version:focus-visible{outline:2px solid var(--dsw-alias-brand-primary,#3b82f6);outline-offset:1px}",
+        // 0.22.7：顶部三颗（版本/检查更新/GitHub）里的两颗动作按钮**等宽等高**。
+        //
+        // 用户报障（原话见 doc/user-voice-log.md，2026-11-26）：两颗按钮框大小不一致。
+        // 根因是上一版只有 padding——
+        // 宽度随文案走（「检查更新」与「GitHub」字符数不同），高度随行高走。
+        // 现在由这一个基线类统一给 `min-width` 与固定 `height`，文字居中。
+        //
+        // ⚠ 必须显式 `appearance:none` + `border`/`margin`/`padding` 归一：
+        // 两颗里一颗是 `<button>`、一颗是 `<a>`，而 `<button>` 带 UA 默认的
+        // `min-height`、内边距与边框。不归一的话，即使写了同一个 `height`，button
+        // 仍会被 UA 样式撑高 4px——实测证据：只加 height 时 upd=28 / gh=24，
+        // 顶边差 2px（不是等高）。这条把两者的盒模型拉平，高度才真的相等。
+        ".hwb-head-btn{box-sizing:border-box;appearance:none;-webkit-appearance:none;display:inline-flex;align-items:center;justify-content:center;flex:none;min-width:92px;height:calc(24px + var(--dsh-content-font-delta-secondary,0px));min-height:0;margin:0;font-size:var(--dsh-content-font-size-secondary,13px);font-family:inherit;line-height:1;padding:0 10px;border:.5px solid transparent;border-radius:12px;white-space:nowrap;text-decoration:none;cursor:pointer;transition:background .12s ease,color .12s ease,border-color .12s ease}",
         // 0.19.56：更新按钮改成与右侧 GitHub 链接**同一个圆框**（用户原话：「按钮和
         // 右边的github一样圆框」）。数值逐项对齐 .hwb-repo-link（12px 字号 / 18px 行高 /
         // 2px 8px 内边距 / 12px 圆角 / .5px 边框），只保留「有新版时换主色底」这一处差异——
         // 那是「现在是主动作」的唯一视觉信号，形状本身两颗完全一致。
-        ".hwb-update-btn{font:inherit;font-size:var(--dsh-content-font-size-secondary,13px);line-height:calc(18px + var(--dsh-content-font-delta-secondary,0px));padding:2px 8px;color:var(--dsw-alias-label-primary,inherit);background:var(--dsw-alias-bg-layer-1,transparent);border:.5px solid var(--dsw-alias-border-l3,#8885);border-radius:12px;cursor:pointer;white-space:nowrap;transition:background .12s ease,color .12s ease}",
+        // 0.22.7：尺寸（min-width / height / padding / 字号 / 圆角 / 居中）**只在**
+        // `.hwb-head-btn` 一处声明；下面两条各自只写外观，不再重复尺寸。
+        // 上一版两条各写一遍 padding 2px 8px，宽度因此随文案长度分叉。
+        ".hwb-update-btn{font:inherit;color:var(--dsw-alias-label-primary,inherit);background:var(--dsw-alias-bg-layer-1,transparent);border:.5px solid var(--dsw-alias-border-l3,#8885)}",
         ".hwb-update-btn:disabled{opacity:.45;cursor:default}",
         // 「有新版」时才用主色底：常态是一颗安静的次级按钮，有更新才成为主动作。
         ".hwb-update-btn.primary{background:var(--dsw-alias-button-info-fill,#3b82f6);color:var(--dsw-alias-label-primary-foreground,#fff);border-color:transparent}",
@@ -4602,7 +4927,7 @@ window.__ModuleLoader__.load({
         ".hwb-update-notice{margin:6px 0 0;padding:8px 10px;border-radius:8px;font-size:var(--dsh-content-font-size-secondary,13px);line-height:calc(18px + var(--dsh-content-font-delta-secondary,0px));max-width:100%;overflow-wrap:anywhere}",
         ".hwb-update-notice.ok{color:var(--dsw-alias-label-primary,inherit);background:var(--dsw-alias-interactive-bg-hover,#8881);border:.5px solid var(--dsw-alias-state-success-primary,#2e7d32)}",
         ".hwb-update-notice.bad{color:var(--dsw-alias-state-error-primary,#93443e);background:var(--dsw-alias-interactive-bg-hover,#8881);border:.5px solid var(--dsw-alias-state-error-primary,#93443e)}",
-        ".hwb-repo-link{flex:none;font-size:var(--dsh-content-font-size-secondary,13px);line-height:calc(18px + var(--dsh-content-font-delta-secondary,0px));color:var(--dsw-alias-label-secondary,#6b7280);text-decoration:none;padding:2px 8px;border:.5px solid var(--dsw-alias-border-l3,#8885);border-radius:12px;transition:background .12s ease,color .12s ease}",
+        ".hwb-repo-link{color:var(--dsw-alias-label-secondary,#6b7280);border:.5px solid var(--dsw-alias-border-l3,#8885)}",
         ".hwb-repo-link:hover{color:var(--dsw-alias-label-primary,inherit);background:var(--dsw-alias-interactive-bg-hover,#8882)}",
         ".hwb-update-btn:hover:not(:disabled){color:var(--dsw-alias-label-primary,inherit);background:var(--dsw-alias-interactive-bg-hover,#8882)}",
         ".hwb-lead{font-size:var(--dsh-content-font-size-secondary,13px);line-height:calc(22px + var(--dsh-content-font-delta-secondary,0px));color:var(--dsw-alias-label-tertiary,#8a8f98);margin:0;max-width:100%;overflow-wrap:anywhere}",
@@ -4618,6 +4943,11 @@ window.__ModuleLoader__.load({
         //                         without having to use lines」= 删线，用间距）
         // 删线而不是改成更浅的线：目标就是让分组靠**间距**表达，留着线等于没改。
         ".hwb-card{border:.5px solid var(--dsw-alias-border-l4,#8884);border-radius:12px;background:var(--dsw-alias-bg-layer-1,transparent);padding:4px 16px 10px}",
+        // 0.22.6 诊断折叠：summary 与原来的 h3 同形，默认收起，展开才占高度。
+        ".hwb-fold>summary{cursor:pointer;list-style:none;font-weight:500;font-size:var(--dsh-content-font-size-secondary,13px);line-height:calc(20px + var(--dsh-content-font-delta-secondary,0px));padding:6px 0;color:inherit}",
+        ".hwb-fold>summary::-webkit-details-marker{display:none}",
+        ".hwb-fold>summary::before{content:'▸';display:inline-block;margin-right:6px;transition:transform .12s ease}",
+        ".hwb-fold[open]>summary::before{transform:rotate(90deg)}",
         // 设置页站点 tab 条（0.16.33）：形态逐项对齐 dsh-market 的
         // Market.module.css（已收录进 reference/dsh-market/src/client/）。
         // 下边框高亮是「这是一排同级 tab」的唯一视觉信号；换填充块会读成按钮。
@@ -4677,16 +5007,49 @@ window.__ModuleLoader__.load({
         ".hwb-settings-tab:hover{background:var(--dsw-alias-interactive-bg-hover,#8882);color:var(--dsw-alias-label-primary,inherit)}",
         ".hwb-settings-tab.on{background:var(--dsw-alias-interactive-bg-active,#8883);color:var(--dsw-alias-label-primary,inherit);font-weight:600}",
         ".hwb-settings-tab-count{font-size:11px;line-height:16px;padding:0 6px;border-radius:8px;border:.5px solid var(--dsw-alias-border-l3,#8885);color:var(--dsw-alias-label-tertiary,#8a8f98);font-weight:400}",
-        ".hwb-group{font-size:14px;font-weight:500;line-height:22px;color:var(--dsw-alias-label-primary,inherit);margin:16px 0 4px;max-width:100%;overflow-wrap:anywhere}",
-        ".hwb-group.first{margin-top:16px}",
+        // ---- 0.22.7：间距体系对齐官方 primitives 的 2px 阶梯 -------------------
+        //
+        // 用户报障：「间距有些乱，框还会变形」「同一按钮框内的文字间距一致，按钮之间
+        // 间距统一」「一级/二级标题各自调整间距，正文与官方对齐」。
+        //
+        // 实测取值（reference/deepseek-harness/packages/client/ui-primitives 的
+        // *.module.css）：官方只用 2 / 4 / 6 / 8 / 10 / 12 / 20 ——全部是 2px 的倍数。
+        // 其中「设置项」的标准形态是 ConfigField：字段本体 `gap:6px; padding:12px 0`，
+        // 字段头 `gap:8px`。本文件此前散用 16 / 8 / 6 / 8 / 14，因此同一张卡里会出现
+        // 三种行距。下面统一成：一级标题 12 / 二级标题 8 / 行内元素 8 / 文字与控件 6 /
+        // 行上下内边距 12。**没有引入新数值**，全部取自上面那张官方阶梯。
+        ".hwb-group{font-size:14px;font-weight:500;line-height:22px;color:var(--dsw-alias-label-primary,inherit);margin:12px 0 8px;max-width:100%;overflow-wrap:anywhere}",
+        ".hwb-group.first{margin-top:12px}",
         // 0.19.37：标题行（站点名在左、健康度圆点在右上角）。用户指定的圆点位置。
         ".hwb-group-row{display:flex;align-items:center;justify-content:space-between;gap:8px}",
-        // 分隔靠间距：行间距 8px（§4.4）取代原来的 1px 底线。
-        // gap 同时承担「分组内行距」，因此这里用 row-gap 让相邻两行分开。
-        ".hwb-row{display:flex;align-items:flex-start;gap:16px;flex-wrap:wrap;padding:8px 0}",
+        // 行：标签列与内容列之间 12（原来 16，与上面的标题间距不同值），行上下 12
+        //（对齐 ConfigField 的 padding:12px 0）。
+        ".hwb-row{display:flex;align-items:flex-start;gap:12px;flex-wrap:wrap;padding:12px 0}",
         ".hwb-row-label{flex:0 0 96px;min-width:96px;max-width:100%;font-size:var(--dsh-content-font-size-secondary,13px);line-height:calc(20px + var(--dsh-content-font-delta-secondary,0px));padding-top:6px;color:var(--dsw-alias-label-secondary,inherit);overflow-wrap:anywhere}",
         ".hwb-row-main{flex:1;min-width:240px;display:flex;align-items:center;gap:8px;flex-wrap:wrap}",
-        ".hwb-row button,.hwb-settings button{height:32px;padding:0 14px;font:inherit;font-size:13px;line-height:30px;color:var(--dsw-alias-label-primary,inherit);background:var(--dsw-alias-bg-layer-1,transparent);border:.5px solid var(--dsw-alias-border-l3,#8885);border-radius:12px;cursor:pointer;transition:background .12s ease}",
+        // 0.22.7：**删掉**原来那条 `.hwb-row button,.hwb-settings button{height:32px;
+        // padding:0 14px}`。它是本文件第二处覆盖式按钮规则：把 `.hwb-row` 里每一颗
+        // 按钮压成同一个 32px 高、14px 内边距——与 0.22.6 那条被用户否掉的
+        // `.hwb-settings button{...}` 是同一个错误在两个地方的副本。它同时造成
+        // 「按钮框大小不一致」（被具名规则与其后规则叠加覆盖）与「框会变形」
+        //（高度被钉死而内容换行时溢出）。按钮尺寸现在只由各自的具名类决定。
+        // 0.22.7：普通按钮的**外观**基线（边框/底色/圆角/字色）必须保留，但**不钉
+        // 高度与内边距**——那正是上一版「框会变形」的来源（高度被钉死，文案一换行
+        // 就溢出）。尺寸交给内容与各自具名类；同排按钮高度靠 `align-items:center`
+        // 与相同行高自然对齐。
+        //
+        // ⚠ **豁免清单**（0.22.8）：下面这些按钮**自带完整设计**，绝不能进通用外观
+        // 基线——通用规则会给它们加边框/圆角/内边距，把设计整个毁掉。用户连续两轮
+        // 报「工具调用按钮大小又不对」，根因就是 `.hwb-modetrigger` 被这条规则命中：
+        // 它本该是**无边框、透明底、24px 圆角胶囊、28px 高、贴边内边距**
+        //（与官方「完全权限」选择器同形），却被改成了 12px 圆角 + 4px 12px 内边距。
+        //    · `.hwb-head-btn`  顶部两颗（自己定 min-width/height）
+        //    · `.hwb-modetrigger` 控制行选择器（联网搜索 / 本地工具，官方胶囊形态）
+        //    · `.hwb-switch`    开关（轨道 + 滑块，几何自定）
+        //    · `.hwb-act-btn`   右栏工具条图标按钮（28×28 方形）
+        //    · `.hwb-menu-item` 菜单项（全宽、左对齐）
+        // 新增「自带设计的按钮」时必须加进这里，否则会被通用规则同化。
+        ".hwb-row button:not(.hwb-head-btn):not(.hwb-modetrigger):not(.hwb-switch):not(.hwb-act-btn):not(.hwb-menu-item),.hwb-settings button:not(.hwb-head-btn):not(.hwb-modetrigger):not(.hwb-switch):not(.hwb-act-btn):not(.hwb-menu-item){box-sizing:border-box;min-height:28px;padding:4px 12px;font:inherit;font-size:var(--dsh-content-font-size-secondary,13px);line-height:calc(20px + var(--dsh-content-font-delta-secondary,0px));color:var(--dsw-alias-label-primary,inherit);background:var(--dsw-alias-bg-layer-1,transparent);border:.5px solid var(--dsw-alias-border-l3,#8885);border-radius:12px;cursor:pointer;transition:background .12s ease}",
         ".hwb-row button:hover:not(:disabled),.hwb-settings button:hover:not(:disabled){background:var(--dsw-alias-interactive-bg-hover,#8882)}",
         ".hwb-row button:disabled,.hwb-settings button:disabled{opacity:.45;cursor:default}",
         // 0.19.7：模型下拉与文本框统一成「填满可用宽度、上限 340px」——旧版是
@@ -4717,8 +5080,12 @@ window.__ModuleLoader__.load({
         // 一句长报错（如带完整路径的 JSON）会整行撑出卡片右缘。`overflow-wrap:anywhere`
         // 而不是 `word-break:break-all`：前者优先在词边界断，只在**没有可断点**时才硬断
         // （Windows 路径、JSON、URL 正是那种没有空格的长串），可读性更好。
-        ".hwb-hint{font-size:var(--dsh-content-font-size-secondary,13px);line-height:calc(18px + var(--dsh-content-font-delta-secondary,0px));color:var(--dsw-alias-label-tertiary,#8a8f98);margin:4px 0 0;min-width:0;max-width:100%;overflow-wrap:anywhere}",
-        ".hwb-hint.indent{margin:6px 0 8px}",
+        // 0.22.7：正文（说明文字）间距统一到 6 —— 官方 ConfigField 的
+        // `.field{...gap:6px}` 就是「标签 → 控件 → 说明」这条竖排的间距。
+        // 此前 `.hwb-hint` 是 4、`.hwb-hint.indent` 是 6/8，同一段说明在两种位置
+        // 出现两种上间距（用户报「正文内容间距有些乱」）。现在两者同值。
+        ".hwb-hint{font-size:var(--dsh-content-font-size-secondary,13px);line-height:calc(18px + var(--dsh-content-font-delta-secondary,0px));color:var(--dsw-alias-label-tertiary,#8a8f98);margin:6px 0 0;min-width:0;max-width:100%;overflow-wrap:anywhere}",
+        ".hwb-hint.indent{margin:6px 0}",
         ".hwb-hint.ok{color:var(--dsw-alias-state-success-primary,#2e7d32)}",
         ".hwb-hint.bad{color:var(--dsw-alias-state-error-primary,#93443e)}",
         ".hwb-consent{display:flex;align-items:center;gap:8px;font-size:var(--dsh-content-font-size-secondary,13px)}",
@@ -4730,8 +5097,18 @@ window.__ModuleLoader__.load({
         ".hwb-site-row.busy{opacity:.55}",
         ".hwb-site-identity{flex:1;display:inline-flex;align-items:center;gap:8px;min-width:140px;font-size:var(--dsh-content-font-size-secondary,13px)}",
         ".hwb-site-name{font-size:var(--dsh-content-font-size-secondary,13px);line-height:calc(20px + var(--dsh-content-font-delta-secondary,0px));color:var(--dsw-alias-label-primary,inherit);max-width:100%;overflow-wrap:anywhere}",
-        ".hwb-row-actions{display:inline-flex;align-items:center;gap:6px;margin-left:auto;flex-wrap:wrap}",
-        ".hwb-row-actions button{height:28px;line-height:26px;padding:0 12px;font-size:12px;border-radius:14px}",
+        // 0.22.7：账户行五颗按钮那一排。用户报「精简这一行的长度」+「框会变形」。
+        //
+        // 变形根因：这一排是 `inline-flex` + `margin-left:auto`，五颗按钮文案长短不一
+        //（原来最长是「导入本机登录态」6 字），总宽超过行宽时**既不换行也不收缩**，
+        // 于是把父级的 `.hwb-site-row` 撑出卡片。现在两件事一起做：
+        //   · 文案压到 ≤3 字（见 i18n 词典），排本身就短了；
+        //   · 允许换行（`flex-wrap:wrap` 已有）+ `justify-content:flex-end`，窄时
+        //     退化成两行而不是溢出。
+        // 按钮之间的间距统一用 8（与 `.hwb-row-main` 同一档），文字与控件 6（官方
+        // ConfigField 的字段内间距），不再出现 6/8/14 三种值混排。
+        ".hwb-row-actions{display:inline-flex;align-items:center;justify-content:flex-end;gap:8px;margin-left:auto;flex-wrap:wrap;max-width:100%;min-width:0}",
+        ".hwb-row-actions button{min-height:26px;padding:2px 10px;font-size:var(--dsh-content-font-size-secondary,12px);line-height:1.4;border-radius:13px;white-space:nowrap}",
         // 破坏性动作（目前的唯一一处是账户行的「删除」，0.19.59）：只把**文字颜色**
         // 换成错误态 token，几何与其余四颗按钮逐像素相同——破坏性不该靠「更大更红
         // 的块」表达（那会抢走正常动作的注意力），而该靠位置（排在最右）+ 二次确认
@@ -5233,6 +5610,28 @@ window.__ModuleLoader__.load({
         // 「文档说删了、代码没删」。现在一并删除；判据与当初验收时的取值不再需要，
         // 因为已经没有元素会命中这些选择器。恢复任何一组时从 git 历史取回原规则，
         // 不要在别处凭记忆重写（本仓库记过多起「两份实现各说一套」）。
+        // ---- 0.22.7：设置界面按钮缩放（**必须留在样式表最后**）------------------
+        //
+        // 为什么位置本身是契约：下面这些规则与上面的基线选择器**同优先级**，同优先级
+        // 下后出现者胜。缩放写在基线之前会被基线覆盖（历史真缺陷：切了档位按钮不动）。
+        // 因此这一整段固定在本数组末尾；新增基线规则时**加在上面**，不要加在这段之后。
+        //
+        // 每条都只做 `calc(该按钮自己的基线值 * scale)`——不写死宽度、不改写形状。
+        // 已具名的按钮各有一条；`plainSave` 那类无类名按钮由最后那条 :not 兜底。
+        ".hwb-settings .hwb-head-btn{min-width:calc(92px * var(--hwb-btn-scale,1));height:calc(24px * var(--hwb-btn-scale,1));font-size:calc(var(--dsh-content-font-size-secondary,13px) * var(--hwb-btn-scale,1));padding:0 calc(10px * var(--hwb-btn-scale,1))}",
+        ".hwb-settings .hwb-settings-tab{font-size:calc(var(--dsh-content-font-size-secondary,13px) * var(--hwb-btn-scale,1));padding:calc(5px * var(--hwb-btn-scale,1)) calc(12px * var(--hwb-btn-scale,1))}",
+        ".hwb-settings .hwb-retry{font-size:calc(12px * var(--hwb-btn-scale,1));height:calc(30px * var(--hwb-btn-scale,1));padding:0 calc(14px * var(--hwb-btn-scale,1))}",
+        ".hwb-settings .hwb-btn-primary{font-size:calc(var(--dsh-content-font-size-secondary,13px) * var(--hwb-btn-scale,1));padding:calc(5px * var(--hwb-btn-scale,1)) calc(14px * var(--hwb-btn-scale,1))}",
+        ".hwb-settings .hwb-menu-item{font-size:calc(var(--dsh-content-font-size-secondary,13px) * var(--hwb-btn-scale,1));padding:calc(6px * var(--hwb-btn-scale,1)) calc(10px * var(--hwb-btn-scale,1))}",
+        ".hwb-settings .hwb-switch{width:calc(36px * var(--hwb-btn-scale,1));height:calc(20px * var(--hwb-btn-scale,1))}",
+        ".hwb-settings .hwb-switch::after{width:calc(14px * var(--hwb-btn-scale,1));height:calc(14px * var(--hwb-btn-scale,1))}",
+        // 兜底：本设置面板里**没有专属类名**的按钮（卡片内直接写的保存/取消）。
+        // 用 :not 逐个排除已具名者，因此不改写上面任何一条基线；它只保证
+        // 「同一排里不会有一颗按钮不跟着档位变」。
+        // 兜底：本设置面板里**没有专属类名**的按钮（卡片内直接写的保存/取消）。
+        // 用 :not 逐个排除已具名者与「自带设计者」（见基线规则处的豁免清单），
+        // 因此不改写任何一条基线；它只保证「同一排里不会有一颗按钮不跟着档位变」。
+        ".hwb-settings button:not(.hwb-head-btn):not(.hwb-update-btn):not(.hwb-repo-link):not(.hwb-settings-tab):not(.hwb-retry):not(.hwb-btn-primary):not(.hwb-menu-item):not(.hwb-switch):not(.hwb-modetrigger):not(.hwb-act-btn){font-size:calc(var(--dsh-content-font-size-secondary,13px) * var(--hwb-btn-scale,1));padding:calc(4px * var(--hwb-btn-scale,1)) calc(12px * var(--hwb-btn-scale,1))}",
       ].join('');
       document.head.appendChild(style);
       const disposers = [() => style.remove()];
@@ -5450,8 +5849,12 @@ window.__ModuleLoader__.load({
       };
       const SiteTabBody = (props) => {
         const { siteId: sid, slot } = siteTabParams(props);
+        // 0.22.6：会话身份供 iframe 绑定到本会话的网页会话。右侧标签槽未必注入
+        // useSessions，读不到就回 null（降级成根地址），不抛错、不猜。
+        const sess = useCurrentSessionId(props);
         return h(Conversation, {
-          browserSrc: relayBase + '/', siteId: sid, slot, onSplit: splitPanel, onFloat: floatPanel,
+          browserSrc: relayBase + '/', siteId: sid, slot, sessionId: sess,
+          onSplit: splitPanel, onFloat: floatPanel,
         });
       };
       /** 标签标题：站点名（无 params 时回落成类型名，而不是空标题）。 */
@@ -5629,6 +6032,67 @@ window.__ModuleLoader__.load({
         } catch (e) { warn('tab menu item (window)', e); }
       });
 
+      // ---- 0.22.6：左侧栏网页入口（与右侧栏独立，由设置开关控制注册/注销）--------
+      //
+      // 官方契约：`sidebar.panellist`（list 座位，scope root）给左侧一行图标行，
+      // `main`（keyed 座位）给它在中央区的面板，两者用**同一个 id**（见
+      // reference/deepseek-harness 的 ui-plugin-manager 实现）。行标题、选中态与
+      // 点击切面板都由官方 shell 包办，插件只注册两项。
+      //
+      // 显隐不能用「图标组件返回 null」——官方 SidebarRoot 按 metadata 数组画行，
+      // 返回 null 只会留下一个空行；正确做法是**注册/注销**（官方测试
+      // panel-list.client.spec.tsx 实测 dispose 后行与中央面板同时消失）。这里不声明
+      // settingsScope inject（那会让缺服务的老宿主 pending），改走本插件的
+      // `api('settings')` + 轻量轮询：开则注册、关则注销，两者都由 own() 回收。
+      const LEFT_PANEL_ID = 'webcode-bridge';
+      let leftReg = null; // { disposeIcon, disposeMain } | null
+      const LEFT_ICON = ({ size }) => h(IconCodeOutline16, { size: size || 18 });
+      const LeftPanel = (props) => {
+        // 中央面板复用右栏的目录 + 会话组件，但**不碰**右侧栏的 tag/actions：
+        // 左右两侧各自持有自己的 iframe 池与站点选择，互不抢占。
+        const [sid, setSid] = React.useState('');
+        const sess = useCurrentSessionId(props);
+        return h('div', { className: 'hwb-left-panel' },
+          sid
+            ? h('div', { className: 'hwb-left-panel-head' },
+              h('button', { type: 'button', className: 'hwb-retry', onClick: () => setSid('') }, t('setup.global')),
+              h('span', null, siteName(sid)))
+            : null,
+          sid
+            ? h(Conversation, { browserSrc: relayBase + '/', siteId: sid, slot: '', sessionId: sess })
+            : h(SiteCatalogBody, { onOpenSite: (s, slot) => { if (s) setSid(s); } }));
+      };
+      const registerLeft = () => {
+        if (leftReg) return;
+        try {
+          const disposeMain = ctx.slots.inject('main', () => ctx.slots.register(
+            { name: 'main', key: LEFT_PANEL_ID }, LeftPanel));
+          const disposeIcon = ctx.slots.inject('sidebar.panellist', () => ctx.slots.register(
+            { name: 'sidebar.panellist', id: LEFT_PANEL_ID, order: 110,
+              label: () => 'Web Bridge' }, LEFT_ICON));
+          leftReg = { disposeMain, disposeIcon };
+        } catch (e) { warn('left panel register', e); }
+      };
+      const unregisterLeft = () => {
+        if (!leftReg) return;
+        try { leftReg.disposeIcon?.(); } catch (e) { warn('left panel dispose icon', e); }
+        try { leftReg.disposeMain?.(); } catch (e) { warn('left panel dispose main', e); }
+        leftReg = null;
+      };
+      own(() => {
+        let alive = true;
+        let last = null;
+        const sync = () => api('settings').then(s => {
+          if (!alive) return;
+          const on = s && s.leftPanelEnabled === true;
+          if (on === last) return; // 只在状态翻转时注册/注销，避免反复重建面板
+          last = on;
+          if (on) registerLeft(); else unregisterLeft();
+        }).catch(() => {});
+        sync();
+        const timer = setInterval(sync, 4000);
+        return () => { alive = false; clearInterval(timer); unregisterLeft(); };
+      });
 
       // 会话头角落席位让官方 dsh-client-ui-sidebar-right 持有（其 ExpandButton
       // 与本面板同 store、同 toggleExpanded 职责，重复声明反酿席位冲突）。

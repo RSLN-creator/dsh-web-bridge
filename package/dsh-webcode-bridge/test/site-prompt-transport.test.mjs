@@ -380,7 +380,9 @@ test('⑥c 客户端：所有设置写入点都应用修订号，且派生读数
   const page = fs.readFileSync(path.join(LIB, 'settings-page.js'), 'utf8');
   assert.match(page, /refreshSiteTransportLines/,
     '独立设置页缺少逐站点生效读数的读取函数');
-  const submitBlock = page.slice(page.indexOf("form.addEventListener('submit'"), page.indexOf("form.addEventListener('submit'") + 2600);
+  // 0.22.6：窗口放宽到 3200 —— 新增两项界面偏好字段的提交代码在前面多占了几行，
+  // loadTransportStatus() 仍在同一个 submit 处理器内（在 catch 之前）。
+  const submitBlock = page.slice(page.indexOf("form.addEventListener('submit'"), page.indexOf("form.addEventListener('submit'") + 3200);
   assert.match(submitBlock, /loadTransportStatus\(\)/,
     '独立设置页保存后没有重读投递读数：那一行会停在旧值（保存成功与读数不变同时成立）');
 });

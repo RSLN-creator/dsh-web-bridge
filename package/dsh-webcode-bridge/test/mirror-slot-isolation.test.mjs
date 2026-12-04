@@ -139,5 +139,6 @@ test('⑥ 客户端的 iframe 源必须把槽传进去（不能只按 siteId 拼
   assert.match(src, /const siteBase = \(sid, slot\) =>/, 'siteBase 必须接收槽参数');
   assert.match(src, /siteBase\(sid, accountSlot\)/,
     'ensureFrame 必须传**活状态** accountSlot（只传 controlledSlot 会让标签内切号不生效）');
-  assert.match(src, /\}, \[browserSrc, accountSlot\]\)/, 'accountSlot 必须进 deps，否则切号不会重建 frame');
+  // 0.22.6：deps 增加 sessionPath（iframe 绑到本会话的网页会话地址），accountSlot 仍必须在。
+  assert.match(src, /\}, \[browserSrc, accountSlot(?:, sessionPath)?\]\)/, 'accountSlot 必须进 deps，否则切号不会重建 frame');
 });

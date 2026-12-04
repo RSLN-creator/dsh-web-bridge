@@ -54,11 +54,23 @@ export function createMirror(options = {}) {
     // 请求，逐个往返会把右栏拖成幻灯片。登录态本身变化很慢，缓存 5 秒足够；
     // 且**本镜像自己写回 cookie 时立即失效**（见 setCookies 调用点）。
     cookieCacheMs = 5000,
+    // 读 profile cookie / 驱动 UA 的**等待上限**（0.22.9）。
+    //
+    // 这两个值只决定「能否以登录态访问」，不决定页面能不能打开。它们要落到驱动上，
+    // 而驱动可能正在冷启动（Chromium 1.5–4s，卡住时更久）。放进关键路径的后果是
+    // 实测过的：`glm.localhost:8931` 连接建立后 **15 秒 0 字节**——页面根本打不开。
+    //
+    // 400ms 的选法：驱动已热时 `ctx.cookies()` 是毫秒级 CDP 往返，400ms 足够；
+    // 未热时宁可「这次先不带登录态」也要让页面立刻出来（站点会落到自己的登录页，
+    // 那是用户能操作的真实状态）。页面打开优先级高于「一次带全 cookie」。
+    authWaitMs = 400,
   } = options;
   const upstreamOrigin = new URL(siteOrigin).origin.replace(/\/$/, '');
   const upstreamHost = new URL(upstreamOrigin).host;
   const log = (...args) => logger.log?.('[webcode-mirror]', ...args);
   const warn = (...args) => logger.warn?.('[webcode-mirror]', ...args);
+  /** 读 profile cookie / UA 的等待上限，见 options.authWaitMs 的说明。 */
+  const MIRROR_AUTH_WAIT_MS = Math.max(0, Number(authWaitMs) || 0);
 
   const LOCAL_PREFIXES = ['/v1/', '/bridge/', '/webcode/', '/__webcode/'];
   const HOP_BY_HOP = new Set([
@@ -102,10 +114,66 @@ export function createMirror(options = {}) {
   // 该形状，replace 自然失配、行为退回坏态——warn 会留下线索。
   const ENV_FALLBACK_FROM = 'throw Error("Unknown hostname: ".concat(e))';
   const ENV_FALLBACK_TO = 'return"production"';
+  /**
+   * 改写站点 JS 里的**绝对站点地址**为镜像同源路径（0.22.9）。
+   *
+   * ## 为什么必须有（二维码不显示的真因，也是大量页面功能失效的共同根因）
+   *
+   * 站点用的是 webpack。它的运行时把资源前缀存成一个变量，实测真机 bundle 里是：
+   *
+   *     publicPath = 'https://fe-static.deepseek.com/chat/'
+   *
+   * 二维码的地址就是 `publicPath + "static/qrcode.<hash>.svg"` —— 于是浏览器在
+   * 镜像 iframe 里（源是 `deepseek.localhost:8931`）会去 **真实的
+   * fe-static.deepseek.com** 取图。那是跨域请求：
+   *   · 镜像的 cookie / 指纹头 / URL 改写**全部不参与**（请求根本没经过镜像）；
+   *   · 站点对跨源 `<img>` 没有响应头放行时会被拦；
+   *   · 就算取到了，它的后续懒加载 chunk 也全在真实域上，同样绕过镜像。
+   * 结果就是「二维码出不来」，以及一大批需要懒加载的页面功能失效。
+   *
+   * ## 修法
+   *
+   * 把 JS 文本里出现的**本站上游源**替换成镜像的静态前缀（`MP` = mountPrefix +
+   * `/__static/` + host 由 handle 的 host 解析负责）。只动这几类确切形态，不做
+   * 宽泛的正则替换（那会把字符串常量、注释里的示例一起改坏）：
+   *   · `https://<assetHost>/`  → `<MP><assetHost>/`
+   *   · `//<assetHost>/`        → `<MP><assetHost>/`
+   *   · `https://<upstreamHost>/` → `<MP><upstreamHost>/`（部分站点把主站也当 CDN）
+   *
+   * 为什么先替换带协议的长形态、再替换协议相对形态：后者是前者的子串
+   *（`//fe-static.…` 出现在 `https://fe-static.…` 里面），顺序反了会把长形态
+   * 改成 `https:<MP>fe-static.…` 这种畸形地址。
+   *
+   * @param {string} text 站点 JS 原文
+   * @returns {string} 改写后的 JS
+   */
+  function rewriteSiteJsOrigins(text) {
+    if (!text) return text;
+    const hosts = new Set();
+    for (const h of assetOrigins) {
+      try { hosts.add(new URL(h).host); } catch { /* 非 URL 的声明项忽略 */ }
+    }
+    hosts.add(upstreamHost);
+    const mp = mountPrefix + STATIC_SEG;
+    let out = text;
+    for (const host of hosts) {
+      // 先长后短：带协议的形态必须先于协议相对形态被替换。
+      out = out.split('https://' + host + '/').join(mp + host + '/');
+      out = out.split('http://' + host + '/').join(mp + host + '/');
+      out = out.split('//' + host + '/').join(mp + host + '/');
+    }
+    return out;
+  }
+
   function patchSiteJs(text) {
-    if (!text.includes(ENV_FALLBACK_FROM)) return text;
-    log('patched site env fallback (Unknown hostname → production)');
-    return text.split(ENV_FALLBACK_FROM).join(ENV_FALLBACK_TO);
+    // 顺序：先做地址改写，再做 ENV fallback。反过来会让 fallback 插入的新地址
+    // 落在改写之后，又被漏掉。
+    let out = rewriteSiteJsOrigins(text);
+    if (out.includes(ENV_FALLBACK_FROM)) {
+      log('patched site env fallback (Unknown hostname → production)');
+      out = out.split(ENV_FALLBACK_FROM).join(ENV_FALLBACK_TO);
+    }
+    return out;
   }
   // 内网/回环判定在 0.19.26 上移到 `lib/loopback.js`（`isPrivateHost`），本文件
   // 三处入口与 `upstream.js` 的重定向复查**共用同一份实现**。上移的理由与 loopback.js
@@ -131,6 +199,102 @@ export function createMirror(options = {}) {
     try { value = (await getCookies(origin)) || []; } catch { /* best effort：读不到就当没有 */ }
     if (ttl > 0) cookieCache = { at: now, origin, value };
     return value;
+  }
+
+  /**
+   * 从 `content-type` 里取 `charset=`，取不到回空串。
+   *
+   * @param {string} contentType 上游响应的 content-type 原值
+   * @returns {string} 小写的字符集名（如 'gbk' / 'utf-8'），没有则空串
+   */
+  function charsetOf(contentType) {
+    const m = /charset\s*=\s*"?([\w-]+)"?/i.exec(String(contentType || ''));
+    return m ? m[1].toLowerCase() : '';
+  }
+
+  /**
+   * 把一个**文本**响应体解码成字符串，尊重上游声明的 charset。
+   *
+   * ## 为什么必须有这个函数（真缺陷：二维码页出现「锟斤拷」）
+   *
+   * 旧实现在三处（主镜像 HTML、`/wr/` 包装页、站点 JS）一律
+   * `Buffer.from(await upstream.arrayBuffer()).toString('utf8')`。而上游若声明
+   * `content-type: text/html; charset=gbk`，GBK 字节被按 UTF-8 解码会产出 U+FFFD
+   * 替换符；随后 `res.end(patched)` 把这些 U+FFFD 以 UTF-8 重编码发回，**但响应头
+   * 仍写着 `charset=gbk`**（`out` 从上游逐字复制）。浏览器于是按 GBK 再解一次
+   * `EF BF BD`，得到的就是「锟斤拷」。
+   *
+   * 修法不是在末尾补一次转码，而是**一开始就用对的字符集解码**：浏览器收到的字节
+   * 仍是它声明的字符集，内容因而逐字正确。
+   *
+   * 站点页面声明 GBK 的常见于登录/回调页（本插件遇到的正是这一类），因此这条
+   * 不是罕见分支。
+   *
+   * @param {ArrayBuffer} buf 上游响应体
+   * @param {string} contentType 上游 content-type（用于取 charset）
+   * @returns {string} 按声明字符集解码后的文本
+   */
+  function decodeText(buf, contentType) {
+    const bytes = Buffer.from(buf);
+    const cs = charsetOf(contentType);
+    // 未声明或就是 utf-8 系：走默认路径（不需要 TextDecoder，zero-copy 语义一致）。
+    if (!cs || cs === 'utf-8' || cs === 'utf8') return bytes.toString('utf8');
+    try {
+      // TextDecoder 支持 gbk / gb18030 / big5 / shift_jis 等（Node 自带 ICU）。
+      return new TextDecoder(cs, { fatal: false }).decode(bytes);
+    } catch {
+      // 未知/不支持的字符集名：退回 UTF-8。**不抛**——一个拼错的 charset 不该让
+      // 整页 500（降级不是崩溃）。
+      return bytes.toString('utf8');
+    }
+  }
+
+  /**
+   * 把 `content-type` 的 charset 改写成 utf-8（正文已按 JS 字符串重编码发出）。
+   *
+   * 没有 charset 参数时补上；有别的值（gbk/big5/…）时替换。这样响应头声明的
+   * 字符集与实际发出的 UTF-8 字节永远一致——否则浏览器会按旧声明二次解码，
+   * 得到「锟斤拷」。
+   *
+   * @param {string} contentType 上游原始 content-type
+   * @returns {string} 声明为 utf-8 的 content-type
+   */
+  function withUtf8Charset(contentType) {
+    const base = String(contentType || 'text/html').split(';')[0].trim() || 'text/html';
+    return base + '; charset=utf-8';
+  }
+
+  /**
+   * 等一个「本来可以不做」的异步值，最多等 `ms` 毫秒；超时就返回兜底值。
+   *
+   * 为什么需要它（0.22.9，「网页打不开」）：镜像里读 profile cookie 与驱动 UA
+   * 都要落到驱动上，而驱动可能在冷启动。那两个值只影响「能不能以登录态访问」，
+   * **不影响页面能不能打开**——把它们放进关键路径，等于让打开网页的速度被浏览器
+   * 启动速度绑死（实测 15s 无响应）。
+   *
+   * 超时不是错误：返回兜底值，请求按「没有登录态」继续，公共页面照常出画面。
+   * 定时器必须清理，否则每次请求留一个悬挂的 setTimeout。
+   *
+   * @param {Promise<any>} promise 待等待的异步值
+   * @param {number} ms 上限（毫秒）
+   * @param {any} fallback 超时后的返回值
+   * @param {string} label 日志用的名字
+   * @returns {Promise<any>} 值或兜底
+   */
+  function withTimeout(promise, ms, fallback, label) {
+    return new Promise((resolve) => {
+      let done = false;
+      const timer = setTimeout(() => {
+        if (done) return;
+        done = true;
+        warn('mirror: ' + label + ' wait exceeded ' + ms + 'ms — continuing without it');
+        resolve(fallback);
+      }, ms);
+      Promise.resolve(promise).then(
+        (v) => { if (done) return; done = true; clearTimeout(timer); resolve(v); },
+        () => { if (done) return; done = true; clearTimeout(timer); resolve(fallback); },
+      );
+    });
   }
 
   /** 绝对资源 URL → 同源镜像路径；本站绝对地址收敛进 mountPrefix，内网原样返回。 */
@@ -217,6 +381,25 @@ export function createMirror(options = {}) {
       headers[key] = value;
     }
     headers.referer = origin + '/';
+    // 0.22.7：**必须**带上驱动 profile 的登录态与 UA —— 与 /wr/ 分支（下方
+    // merged cookie + user-agent）同一条纪律。
+    //
+    // 真缺陷（二维码/受保护图片显示不出来）：`<img src>` 类资源走的就是这里，
+    // 而旧实现只复刻请求头、不合并 profile cookie。镜像页在浏览器里没有站点
+    // 自己的 cookie（镜像页是 localhost 源），于是带签名或需登录的图片一律
+    // 401/403 —— 页面表现为破图。`/wr/` 分支一直是带 cookie 的，所以同一个
+    // URL 被 `fetch()` 或经 `<img>` 走会一个成功一个失败，取决于站点用哪条。
+    try {
+      const profileCookies = await withTimeout(
+        cachedProfileCookies(origin), MIRROR_AUTH_WAIT_MS, [], 'profile cookies');
+      const merged = mergeCookieHeaders(profileCookies, req.headers.cookie);
+      if (merged) headers.cookie = merged;
+    } catch { /* 读不到就按无 cookie 转发（公共资源不受影响） */ }
+    if (typeof getUserAgent === 'function') {
+      const uaNow = await withTimeout(getUserAgent(), MIRROR_AUTH_WAIT_MS, '', 'driver UA');
+      if (uaNow) headers['user-agent'] = String(uaNow);
+    }
+    browserFingerprintHeaders(headers, origin);
 
     let body;
     if (req.method !== 'GET' && req.method !== 'HEAD') {
@@ -259,13 +442,15 @@ export function createMirror(options = {}) {
     if (contentType.includes('text/css')) {
       const css = rewriteAssetUrls(Buffer.from(await upstream.arrayBuffer()).toString('utf8'));
       out['content-length'] = String(Buffer.byteLength(css));
+      out['content-type'] = withUtf8Charset(contentType);
       res.writeHead(upstream.status, out);
       res.end(css);
       return true;
     }
     if (/javascript|ecmascript/i.test(contentType)) {
-      const js = patchSiteJs(Buffer.from(await upstream.arrayBuffer()).toString('utf8'));
+      const js = patchSiteJs(decodeText(await upstream.arrayBuffer(), contentType));
       out['content-length'] = String(Buffer.byteLength(js));
+      out['content-type'] = withUtf8Charset(contentType);
       res.writeHead(upstream.status, out);
       res.end(js);
       return true;
@@ -336,12 +521,14 @@ export function createMirror(options = {}) {
     // 驱动 cookie：**目标域**的登录态（文件/图片服务多与主站共用 SSO cookie）。
     // 缓存与主镜像共用同一份（cachedProfileCookies 按 origin 区分）。
     try {
-      const profileCookies = await cachedProfileCookies(origin);
+      const profileCookies = await withTimeout(
+        cachedProfileCookies(origin), MIRROR_AUTH_WAIT_MS, [], 'profile cookies');
       const merged = mergeCookieHeaders(profileCookies, req.headers.cookie);
       if (merged) headers.cookie = merged;
     } catch { /* 读不到就按无 cookie 转发（公共资源不受影响） */ }
     if (typeof getUserAgent === 'function') {
-      try { const ua = await getUserAgent(); if (ua) headers['user-agent'] = String(ua); } catch {}
+      const uaNow = await withTimeout(getUserAgent(), MIRROR_AUTH_WAIT_MS, '', 'driver UA');
+      if (uaNow) headers['user-agent'] = String(uaNow);
     }
     browserFingerprintHeaders(headers, origin);
     // referer 必须是**上游页面**（chat.deepseek.com/…）而不是目标域自身：
@@ -395,7 +582,7 @@ export function createMirror(options = {}) {
     if (contentType.includes('text/html')) {
       // 与主镜像同序：先改写、再注入 bootstrap（顺序反了会改掉 bootstrap 自身常量）。
       // token 不注入——那是主站点的登录态，不属于被包裹页。
-      const html = Buffer.from(await upstream.arrayBuffer()).toString('utf8');
+      const html = decodeText(await upstream.arrayBuffer(), contentType);
       let patched = rewriteWrappedHtmlAttrs(html, origin);
       patched = rewriteAssetUrls(patched)
         .replace(/\s+integrity="[^"]*"/gi, '')
@@ -405,6 +592,8 @@ export function createMirror(options = {}) {
         ? patched.replace('</head>', injected + '</head>')
         : injected + patched;
       out['content-length'] = String(Buffer.byteLength(patched));
+      // 与主镜像同一条：正文按 UTF-8 发出，声明必须跟着改（见 withUtf8Charset）。
+      out['content-type'] = withUtf8Charset(contentType);
       res.writeHead(upstream.status, out);
       res.end(patched);
       return true;
@@ -412,6 +601,7 @@ export function createMirror(options = {}) {
     if (contentType.includes('text/css')) {
       const css = rewriteAssetUrls(Buffer.from(await upstream.arrayBuffer()).toString('utf8'));
       out['content-length'] = String(Buffer.byteLength(css));
+      out['content-type'] = withUtf8Charset(contentType);
       res.writeHead(upstream.status, out);
       res.end(css);
       return true;
@@ -841,13 +1031,30 @@ ${tokenScript}
     // iframe 在 `<site>.localhost` 上存过任何一枚 cookie 之后，驱动 profile 里
     // **真正登录的那份 cookie 就再也不会发给上游**——表现就是「打开右侧网页
     // 之后掉登录」。现在 profile 优先、请求补缺，详见 cookies.mergeCookieHeaders。
+    //
+    // ## 0.22.9：读 profile cookie / UA **不得阻塞出画面**（「网页打不开」的真因）
+    //
+    // 实测症状：`glm.localhost:8931` 连接建立、请求已发出，**15 秒 0 字节响应**
+    // （curl 直接超时）；同一时刻 `kimi` 能出画面。根因是下面两个 `await`：
+    // `cachedProfileCookies()` 缓存冷时必须等 `getCookies()`，而它落在驱动的
+    // `ensure()` 上——驱动没为该站点起过浏览器时会触发 Chromium 冷启动
+    //（1.5–4s，卡住时更久）。于是**镜像出画面的速度被浏览器启动速度绑死**，
+    // 而这在本设计里是不必要的：镜像只是转发 HTTP，它完全可以不带 profile
+    // cookie 先出画面。
+    //
+    // 修法：给这两项各加一个**短超时**（`MIRROR_AUTH_WAIT_MS`）。超时就按「没有
+    // profile 登录态」继续转发——公共页面照常打开，需要登录的页面会在站点自己
+    // 的登录页停下来（这正是用户看到并能操作的状态）。驱动稍后热起来，下一次
+    // 请求自然带上 cookie（缓存命中后不再等待）。
     {
-      const profileCookies = await cachedProfileCookies(upstreamOrigin);
+      const profileCookies = await withTimeout(
+        cachedProfileCookies(upstreamOrigin), MIRROR_AUTH_WAIT_MS, [], 'profile cookies');
       const merged = mergeCookieHeaders(profileCookies, req.headers.cookie);
       if (merged) headers.cookie = merged;
     }
     if (typeof getUserAgent === 'function') {
-      try { const ua = await getUserAgent(); if (ua) headers['user-agent'] = String(ua); } catch {}
+      const ua = await withTimeout(getUserAgent(), MIRROR_AUTH_WAIT_MS, '', 'driver UA');
+      if (ua) headers['user-agent'] = String(ua);
     }
     browserFingerprintHeaders(headers, upstreamOrigin);
 
@@ -914,7 +1121,7 @@ ${tokenScript}
 
     const contentType = String(out['content-type'] || '');
     if (contentType.includes('text/html')) {
-      const html = Buffer.from(await upstream.arrayBuffer()).toString('utf8');
+      const html = decodeText(await upstream.arrayBuffer(), contentType);
       // CDN/WAF 错误页：换成能自解释 + 可绕开的说明页（见 upstreamErrorPage）。
       if (upstream.status >= 400 && looksLikeUpstreamErrorPage(html)) {
         const host = (() => { try { return new URL(upstreamOrigin).host; } catch { return upstreamOrigin; } })();
@@ -948,13 +1155,19 @@ ${tokenScript}
         ? patched.replace('</head>', injected + '</head>')
         : injected + patched;
       out['content-length'] = String(Buffer.byteLength(patched));
+      // 0.22.7：改写后的正文是 JS 字符串，`res.end()` 按 **UTF-8** 发字节。上游若声明
+      // 了别的字符集（如 gbk），响应头必须同步改成 utf-8，否则浏览器会按旧声明再解
+      // 一次，产出「锟斤拷」。这一行与 decodeText 是同一处修复的两半：解码用对的
+      // 字符集进来，声明用对的字符集出去。
+      out['content-type'] = withUtf8Charset(contentType);
       res.writeHead(upstream.status, out);
       res.end(patched);
       return true;
     }
     if (/javascript|ecmascript/i.test(contentType)) {
-      const js = patchSiteJs(Buffer.from(await upstream.arrayBuffer()).toString('utf8'));
+      const js = patchSiteJs(decodeText(await upstream.arrayBuffer(), contentType));
       out['content-length'] = String(Buffer.byteLength(js));
+      out['content-type'] = withUtf8Charset(contentType);
       res.writeHead(upstream.status, out);
       res.end(js);
       return true;
@@ -978,5 +1191,8 @@ ${tokenScript}
     return true;
   }
 
-  return { handle, isLocal };
+  // `patchSiteJs` 一并导出：它是纯文本变换，直接测它比「起一个 HTTP 桩再经
+  // `/__static/` 取回来」可靠得多——后者会被 host 白名单（防 SSRF）拦在门外，
+  // 而那条防护本身是对的、不该为测试放宽。判据的价值在于验改写结果，不在路由。
+  return { handle, isLocal, patchSiteJs };
 }

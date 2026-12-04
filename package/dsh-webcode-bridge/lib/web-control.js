@@ -16,7 +16,7 @@
 //     `fetch` inside the logged-in tab and only distilled JSON comes back.
 //   • Responses never echo tokens; errors are fixed-text; bodies are bounded.
 
-import { listAllModels, resolveWebModel, SITES, getSite } from './providers.js';
+import { listAllModels, resolveWebModel, SITES, getSite, conversationUrlFor } from './providers.js';
 import { DEFAULT_SLOT, normalizeSlot, formatAccountKey, parseAccountKey, normalizeAccounts, slotProfileDir, parseModelId, normalizeLoginState } from './accounts.js';
 import { buildPromptVariants, buildSitePromptRows } from './prompt-variants.js';
 // 站点提示词文件的**唯一路径来源**（0.16.38）：设置页要「指向本地提示词文件」，
@@ -1000,6 +1000,47 @@ export function createWebControl(deps = {}) {
         note: calibrated ? '已保存。下一次发送起生效。' : '已保存，但该站点尚未校准搜索开关，网页那边不会被点击。',
       };
     },
+    // 0.22.6：会话网页视图绑定 —— 右栏 iframe 当前该指向哪个地址。
+    //
+    // 为什么需要它（用户 2026-11 报障）：iframe 原先恒指向站点根（siteBase），与
+    // DSH 会话真正所在的网页会话无关，因此「右侧打开的网页」与「DSH 会话」永远
+    // 不是同一个对话，也无法新开。这里返回**该会话的网页会话地址**（有形状站点
+    // 按 webSessionId 拼；无形状站点用 landedUrl 的 pathname），由客户端把 path
+    // 挂到镜像源上——两侧至少指向同一条网页会话（真实双向历史同步受限于宿主
+    // 无「写会话历史」API，见 doc，不在这里假装做到）。
+    // 纯读：不导航、不写槽、不改状态。没发过言 ⇒ siteId null ⇒ 如实回根地址。
+    'POST session-view': async (body) => {
+      const sessionId = String(body?.sessionId || '') || null;
+      const hit = sessionId && typeof sessionSiteOf === 'function' ? sessionSiteOf(sessionId) : null;
+      const siteId = (hit && hit.siteId) || (body?.siteId && getSite(String(body.siteId)) ? String(body.siteId) : null);
+      if (!siteId) return { ok: true, siteId: null, path: '/', kind: 'root', reason: 'session-site-unknown' };
+      let slot = null;
+      try { slot = driver?.sessionSlot?.(sessionId || undefined); } catch { slot = null; }
+      const sid = slot?.webSessionId || null;
+      const landed = slot?.landedUrl || null;
+      let path = '/';
+      let kind = 'root';
+      if (sid) {
+        const st = getSite(siteId);
+        const full = conversationUrlFor(siteId, st?.origin || '', sid);
+        if (full) { try { path = new URL(full).pathname + new URL(full).search; kind = 'session'; } catch { /* keep root */ } }
+      } else if (landed) {
+        try { const u = new URL(landed); if (u.pathname && u.pathname !== '/') { path = u.pathname + u.search; kind = 'landed'; } } catch { /* keep root */ }
+      }
+      return { ok: true, siteId, slot: hit?.accountKey || '', path, kind, source: slot?.source || 'none' };
+    },
+    // 0.22.6：新开网页对话 —— 清掉该 DSH 会话在桥里的网页会话槽，使下一轮
+    // fresh=true（走 gotoFreshChat 站点根），iframe 也随之回到根地址。
+    // DSH 会话本身由宿主创建；这里只重置「这个 DSH 会话 ↔ 网页会话」的绑定。
+    'POST session-new': async (body) => {
+      const sessionId = String(body?.sessionId || '') || null;
+      if (!sessionId) return { ok: false, error: 'no-session-id' };
+      const hit = sessionSiteOf?.(sessionId);
+      const siteId = (hit && hit.siteId) || (body?.siteId && getSite(String(body.siteId)) ? String(body.siteId) : null);
+      if (!siteId) return { ok: false, error: 'session-site-unknown' };
+      try { driver?.resetConversation?.(`${sessionId}::${hit?.accountKey || siteId}`); } catch (e) { warn('session-new reset', e); }
+      return { ok: true, siteId, path: '/', reason: 'reset' };
+    },
     // 窗口声明可见性（B-3）——「桥向 DSH 声明的上下文窗口」此前只存在于代码里，
     // 用户在 GUI 上看到的占用百分比是相对一个**看不见**的数，越界报错也说不清
     // 比的是哪个值。这里把每个站点的声明值 + 它的**来源**（实测 / 配置覆盖 /
@@ -1053,10 +1094,15 @@ export function createWebControl(deps = {}) {
       if (!st) return { ok: false, error: 'unknown site: ' + siteId };
       const t0 = Date.now();
       try {
+        // 0.22.8（打开速度）：超时 12s → 3.5s。实测不可达站点（gemini/grok/chatgpt）
+        // 会一直等到超时才回，12s 那次一轮探活就能把「打开网页」拖到十几秒。
+        // 这个探针只回答「网络层通不通」，3.5 秒足够——可达站点实测 183–1165ms，
+        // 慢于 3.5s 的站在镜像里本来就打不开，早失败反而更早给出可解释的引导页。
+        // 客户端侧另有 30s 的 api 超时，与此不冲突（那是整体预算）。
         const r = await httpFetch(st.origin + '/', {
           method: 'GET',
           headers: { accept: 'text/html,application/xhtml+xml', 'accept-language': 'zh-CN,zh;q=0.9,en;q=0.8' },
-          timeoutMs: 12_000,
+          timeoutMs: 3_500,
           redirect: 'follow',
         });
         // 上游 4xx/5xx 也算「可达」——那是站点自己的风控/地区策略，右栏会显示
@@ -1117,6 +1163,10 @@ export function createWebControl(deps = {}) {
         // 任务模式（task-8，设置层）：站点→模式名；默认空对象 = 每个站点都不动网页。
         siteModeBySite: config.siteModeBySite && typeof config.siteModeBySite === 'object' ? config.siteModeBySite : {},
         maxConcurrentLanes: laneCap,
+        // 0.22.6：设置界面按钮尺寸只认三档，写错归默认 medium（与 sendGapBasis 同一条
+        // 「设置文件可手改、坏值只许退化成默认行为」纪律）。左侧入口开关只认逐字 true。
+        settingsButtonSize: ['small', 'medium', 'large'].includes(config.settingsButtonSize) ? config.settingsButtonSize : 'medium',
+        leftPanelEnabled: config.leftPanelEnabled === true,
       };
     },
     'POST settings': async (body) => {
@@ -1185,6 +1235,14 @@ export function createWebControl(deps = {}) {
       // 两侧判据同源。**默认关**：桥接网页的默认态是纯网页会话，工具教学是显式开启。
       if ('toolsEnabled' in updated) {
         updated.toolsEnabled = updated.toolsEnabled === true;
+      }
+      // 0.22.6：设置界面按钮尺寸三档（small/medium/large），非法值归 medium；
+      // 左侧入口开关只认逐字 true。与 toolsEnabled 同一条归一化纪律。
+      if ('settingsButtonSize' in updated) {
+        updated.settingsButtonSize = ['small', 'medium', 'large'].includes(updated.settingsButtonSize) ? updated.settingsButtonSize : 'medium';
+      }
+      if ('leftPanelEnabled' in updated) {
+        updated.leftPanelEnabled = updated.leftPanelEnabled === true;
       }
       // 站点级投递形态（0.19.32）：与上面全局档同一条纪律，只是**键多一层归一化**
       //（同 sendGapMsBySlot：未知站点的键直接丢弃，它永远不会被查表命中，留着只会让

@@ -5,6 +5,154 @@ All notable changes to this package. Newest first.
 The canonical, in-progress record of what was changed and why lives in [doc/progress.md](../../doc/progress.md);
 this file is the package-facing release history.
 
+## 0.22.9（2026-11-26：修「网页打不开」与二维码不显示）
+
+### 修「网页打不开」：镜像出画面被浏览器驱动阻塞
+- 真机取证：`glm.localhost:8931` 连接建立、请求已发出，**15 秒 0 字节响应**（curl 直接
+  超时）；同时刻只有 deepseek 能开。9 个站点实测：1 个 200、6 个 `000`、3 个 502。
+- 根因：主镜像分支转发前 `await cachedProfileCookies()` 与 `await getUserAgent()`，
+  两者都落到驱动上；驱动未为该站点起过浏览器时会触发 Chromium 冷启动（1.5–4s，
+  卡住更久）。而这两个值只决定「能否以登录态访问」，**不决定页面能不能打开**。
+- 修法：新增 `withTimeout()`，给这两项各加 400ms 上限（`authWaitMs`）。超时按「没有
+  profile 登录态」继续转发——公共页面照常出画面，需登录的页面停在站点自己的登录页
+  （用户可操作的真实状态）。驱动热起来后下一次请求自然带上（缓存命中不再等待）。
+- `/__static/` 资源分支与 `/wr/` 分支同步处理。
+- **实测**：桩一个 10 秒才回的驱动，页面首字节 **845ms**（修复前会等满 10s），
+  5 个并发共 838ms；驱动正常时 cookie 与 UA 仍照常带上（行为零位移）。
+
+### 修二维码不显示：站点 JS 里的绝对地址没被改写
+- 真机取证：站点 bundle 里 webpack 运行时写着
+  `publicPath = 'https://fe-static.deepseek.com/chat/'`，而二维码地址就是
+  `publicPath + "static/qrcode.<hash>.svg"`。于是浏览器在镜像 iframe
+  （源 `deepseek.localhost:8931`）里**去真实站点**取图——跨域、绕过镜像的
+  cookie/指纹头/URL 改写、被拦，表现为「二维码不显示」。
+- 同一形态还让**所有** webpack 懒加载 chunk 都绕过镜像，是一批页面功能失效的共同根因。
+- 修法：`patchSiteJs` 新增 `rewriteSiteJsOrigins()`，把 JS 里的本站上游源改写成镜像
+  静态前缀。替换顺序为「先 `https://<host>/`、再 `http://`、最后协议相对 `//<host>/`」
+  ——后者是前者的子串，顺序反了会得到 `https:/__static/…` 这种畸形地址。
+- 只动这几类确切形态，不误伤第三方域、普通字符串与无协议裸主机名（有判据）。
+
+### 判据
+- 新增 `test/mirror-nonblock.test.mjs`（2 项）与 `test/mirror-js-origins.test.mjs`（5 项）。
+- `patchSiteJs` 一并从 `createMirror()` 导出：它是纯文本变换，直接测它比「起 HTTP 桩
+  经 `/__static/` 取回」可靠——后者会被防 SSRF 的 host 白名单拦在门外，而那条防护是对的，
+  不该为测试放宽。
+- **140/140 测试文件全绿**；「不影响现有功能」由全量回归覆盖。
+
+## 0.22.8（2026-11-26：按钮样式回退的真因 + 打开速度）
+
+### 修复：工具调用按钮被普通按钮规则同化（用户连续两轮报「大小又不对」）
+- 根因：`.hwb-row button,.hwb-settings button` 这条通用外观基线**会命中**
+  `.hwb-modetrigger`（联网搜索 / 本地工具那颗胶囊选择器）。它本应是
+  **无边框、透明底、24px 圆角、28px 高、贴边内边距 0 4px 0 8px**（与官方「完全
+  权限」选择器同形），却被改成了 12px 圆角 + 4px 12px 内边距 + 带边框。
+- 修法：通用基线加**豁免清单** `:not(.hwb-modetrigger):not(.hwb-switch):
+  :not(.hwb-act-btn):not(.hwb-menu-item)`，并把这份清单写进注释作为纪律：
+  新增「自带设计的按钮」必须加进去。末尾的缩放兜底规则同步排除它们。
+
+### 修复：改完又变回去——因为真实 CSS 从未被断言过
+- `test/client-render.test.mjs` 的 `document` 是空壳（`createElement` 返回哑对象、
+  `head.appendChild` 是 no-op），`style.textContent` 被整个丢掉 ⇒ **真实 CSS 从未
+  参与任何断言**。测试全绿、界面没变，正是这样发生的。
+- 新增 `test/css-real-render.test.mjs`：把 `client.cjs` 真正加载进 Chromium，让
+  `apply()` 真的把 `<style>` 挂进 `head`，再用 `getComputedStyle` /
+  `getBoundingClientRect` 断言用户真正看到的几何（顶部两按钮等宽等高对齐、
+  工具调用按钮必须是 24px 胶囊且无边框透明底、账户行等高且间距 8）。
+  无 Chromium 时 **skip 并打印原因**，不伪装通过。
+- 反向验证：把豁免清单去掉 → 该测试立刻红，报「工具调用按钮圆角被同化（实测 12px）」。
+
+### 修复：打开速度
+- 探活结果加 **TTL**：可达 10 分钟、不可达 30 秒。旧实现缓存永不过期且不看时刻，
+  于是一个刚恢复的站点在整个页面生命周期内都打不开。
+- 服务端探活超时 **12s → 3.5s**。实测不可达站点（gemini/grok/chatgpt）会一直等到
+  超时，12s 那次一轮探活就能把「打开网页」拖到十几秒；可达站实测 183–1165ms。
+- **去掉首绘路径上的 1.2s 等待**：0.22.7 为了避开「先挂站点根再重载」在出画面前
+  `await waitForSessionPath()`（上限 1200ms），那笔账算反了——它是每次打开都要付的
+  确定成本，而双加载只是一次后台重绘。现在立刻挂 frame，路径晚到后静默重建
+  （只对已有 frame 生效）。
+
+## 0.22.7（2026-11-26：顶部链接化 + 间距对齐官方 + 镜像 charset 与资源登录态）
+
+### 顶部三颗：版本号变链接、两按钮等宽等高
+- 版本号从 `<span>` 改成 `<a>`，指向 `releases/latest`（三种状态都成立，不拼版本号，
+  否则落后时指向旧版页、检查失败时无版本可拼）。
+- 「检查更新」与「GitHub」共用 `.hwb-head-btn` 基线：同一 `min-width`、同一 `height`、
+  `appearance:none` 归零 UA 默认。此前两者只有 padding，宽度随文案分叉、高度因
+  `<button>` 的 UA `min-height` 差 4px（实测 upd 28 / gh 24）。
+
+### 界面偏好卡移到全局指令之后
+- 设置页「界面偏好」（按钮大小 / 左侧入口）从顶部第一张卡移到全局指令文本框之后。
+
+### 账户行按钮文案精简
+- 「导入本机登录态」→「导入」，「独立窗口」英文 `Separate window` → `Window`。
+  完整语义保留在 `title`（`把本机浏览器里该站点的登录态导入桥`）。
+- `.hwb-row-actions` 允许换行 + `justify-content:flex-end`，窄容器下退化成两行而非溢出。
+
+### 间距体系对齐官方 primitives
+- 依据换成官方一手读数：`ui-primitives` 的 `ConfigField.module.css` 是
+  `.field{gap:6px;padding:12px 0}`、`.head{gap:8px}`；官方阶梯只有 2/4/6/8/10/12/20。
+- 一级标题 `margin:12px 0 8px`、行 `padding:12px 0`（原 8px）、`.hwb-hint` 上间距 6
+  （原 4px）、按钮间距与行内元素同为 8。此前 16/8/6/4 混排。
+- **删掉** `.hwb-row button,.hwb-settings button{height:32px;padding:0 14px}`——本文件
+  第二处覆盖式按钮规则（与 0.22.6 被否掉的那条同族）。它同时造成按钮大小不一致与
+  「框会变形」（高度钉死后文案换行即溢出）。现只保留外观基线，不钉尺寸。
+- 按钮缩放规则移到样式表**最后**：与基线同优先级时后出现者胜，放在基线前会被覆盖。
+
+### 修复：镜像忽略 charset 导致「锟斤拷」
+- 根因（实测）：上游 `content-type: text/html; charset=gbk`，旧实现无条件
+  `toString('utf8')` ⇒ U+FFFD，而响应头仍写 `charset=gbk` ⇒ 浏览器按 GBK 二次解码
+  `EF BF BD` ⇒ 「锟斤拷」。三处同型（主镜像 HTML、`/wr/` 包装页、站点 JS）。
+- 修法：新增 `decodeText()` 按声明字符集解码（`TextDecoder`），并新增
+  `withUtf8Charset()` 把回传声明改成 `utf-8`——解码与声明是同一次修复的两半。
+- 二进制路径未受影响：`image/png` 等不命中三个文本分支，实测逐字节保真。
+
+### 修复：`<img>` 类资源不带登录态导致图片/二维码不显示
+- 根因：`proxyAsset`（`/__static/`）只复刻请求头，**不合并 profile cookie、不设 UA**；
+  而 `/wr/` 分支一直有。同一个需登录的 URL，走 `fetch()` 成功、走 `<img>` 401/403。
+- 修法：`proxyAsset` 补上 `cachedProfileCookies` + `mergeCookieHeaders` +
+  `getUserAgent` + `browserFingerprintHeaders`，与 `/wr/` 同一套写法。
+
+## 0.22.6（2026-11-26：界面偏好 + 会话视图绑定 + 左侧入口）
+
+用户原话：①「设置界面全局按钮大小」；②「只在选择本模型后出现：本地工具：开/关」；
+③「优化设置界面显示：哪些需要显示哪些可以简化？」；④「重新去找同类型插件……继续精简
+优化逻辑，规范注释……实测解决试试通过右侧栏打开网页显示的界面（现在永远都不能同时
+dsh 会话进行同步……甚至不是像正常用户那样有新开对应网页模型的对话！）」；
+⑤「新增左侧界面入口，入口开关防止全局界面」。
+
+### 新增：设置界面按钮大小（仅设置界面）
+- 设置面板与独立设置页各加一档 `settingsButtonSize`（small/medium/large，默认 medium）。
+  通过 CSS 变量 `--hwb-btn-scale` / `--wc-btn-scale` 缩放按钮 padding/字号，**只作用于
+  设置界面**，不动对话区、右栏与看板（用户明确选「只统一设置界面按钮」）。
+- 服务端 GET/POST settings 归一化三档，与既有设置项同一条「手改坏值退化为默认」纪律。
+
+### 修复：「本地工具」开关在非本插件模型会话里误显示
+- 原先它挂在输入框左下控制行、任何会话都显示。`ToolsSelect` 现在先读 `composer-search`
+  的 `siteId`（该会话最近一次真实发送落在哪个站点，见 `sessionSiteOf`），**读不到
+  siteId 就整枚不渲染**——切到原生模型即消失，不猜、不默认显示。
+
+### 精简：设置界面显示
+- 全局页「速度与排队保护」诊断读数（等待/速度/会话丢失）与「首轮提示词只读总览」
+  改为默认折叠的 `<details>`（数据仍走同一端点，功能不删）。
+- 独立设置页「本桥实际教学文本」大段 `<pre>` 默认折叠。
+- 保留清单：默认模型/思考、账户登录、全局指令、发送间隔（全局+站点）、提示词投递、
+  本地工具（条件显示）、两个新增界面偏好、子代理（用户此前明确要过）。
+
+### 修复：右侧栏网页不再是 DSH 会话的那条对话
+- 根因（取证）：iframe 的 src 恒为 `siteBase(sid,slot)` 站点根，而驱动的真实网页会话
+  在无头 Playwright 页里，两者不同页、不同源、注入脚本不共享——结构上不可能同步。
+- 修法（**在插件范围内可行的一半**）：新增 `POST session-view`（按会话的
+  `webSessionId`/`landedUrl` 算出网页会话地址）与 `POST session-new`（清绑定→下一轮
+  fresh），iframe 现在指向该会话的网页会话地址，工具栏新增「新开网页对话」按钮。
+- **如实声明边界**：完整双向「同一会话历史」同步做不到——宿主没有给第三方插件写
+  DSH 会话历史的 API，iframe 与驱动页也不是同一个 CDP page。两侧指向同一网页会话，
+  iframe 内手动发的内容不会自动进入 DSH 历史（见 doc/progress 的 0.22.6 节）。
+
+### 新增：左侧栏网页入口（与右侧独立）
+- 官方 `sidebar.panellist` + `main` 同 id 注册左栏一行与中央面板，复用右栏的站点目录
+  与会话组件，各自持有 iframe 池。设置里 `leftPanelEnabled` 开关控制注册/注销
+  （**不是**组件返回 null，那会留下空行）；左右两侧可同时显示（用户明确选择）。
+
 ## 0.22.5（2026-11-25：连接成功与否 + 重连提示词 + 装完即用）
 
 用户原话：「参考 1.别人提到的 GitHub issue，加上你的 f1-4 做完，然后现在关键是网站重连

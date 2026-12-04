@@ -99,6 +99,7 @@
 | 84 | **kimi 站点忙提示是可关闭弹窗，但桥无 dismiss+重试路径**（2026-10-19 用户现场情报登记，**未修**）—— 用户经 live-verify 转达（2026-10-19 22:26）：「**kimi 的 `resource_exhausted` 弹窗『叉掉就能发送』！**」。当前行为：kimi 发送时站点返回 `resource_exhausted`（「和Kimi聊天的人太多了，订阅会员可进入优先队列」），解码器把原话交回驱动 ⇒ `site-verify` 记 **BLOCKED**（#62 口径正确）；但桥**没有**「检测可关闭弹窗 → 关闭 → 单次重试」的恢复路径（本轮协议也是零重试）。⇒ 这不是「站点硬性拒绝」的唯一形态，而是**可恢复的 UI 遮挡**（与 #81/#83 遮罩同族，区别是这个弹窗出现在发送后、且有 × 可关）。**若要做（下一轮，先取证再改）**：① 在有头窗口里让 kimi 复现该弹窗，采 DOM（弹窗容器/关闭按钮的真实选择器/文案）；② 设计「仅当可见弹窗文案命中 `聊天的人太多了|优先队列|resource_exhausted` 且存在可识别关闭控件」时才执行「记日志 → 关闭 → 单次重试」，其余一律不重试（保持风控红线）；③ 护栏：无弹窗/文案不命中/关闭控件不可辨识时**必须**维持原 BLOCKED，不得静默重试。**为什么本轮不做**：无弹窗 DOM 读数（不猜选择器）+ 时间盒 + 不为它单开变体消耗站点额度。 | 中 | 否 | `lib/browser-driver.js`（发送失败/弹窗检测）、`lib/challenge-heuristics.js`、`test-mock/site-verify.mjs`、用户原话见 `doc/progress.md` 2026-10-19 节 |
 | 85 | **原生面板（client.cjs）的 i18n 未做 —— 设置页双语只覆盖独立页**（2026-10-24 登记，**未修**）—— Issue #2「No english translation」的主交付落在独立设置页（0.22.2：zh 正本 + en 覆盖 + MSG 字典护栏）；但原生面板 `lib/client.cjs` 约 348 行用户可见中文串（卡片标签、药丸、统计条、确认弹窗、错误提示）未双语化。**为什么本轮不做**：client.cjs 经 `dsh.bundle.patch` 注入宿主 UI，本机没有 DSH web 真机渲染验证手段，盲改 300+ 串违反「没有真机读数就不写选择器」纪律 ⇒ 先独立页（可离线验证），面板后行。**若要做（先搭验证再改）**：① 先给 `client-render.test.mjs` 加「zh/en 字典键集相等」总判据（同 `settings-page-i18n` 的 MSG 平衡判据）；② 词典沿用设置页方案（唯一 `MSG` 字典，不许散落第二份），语言源优先宿主本地化信号；③ 顺序先低风险读数区后交互区，每步真机截图对读；④ **红线不动**：错误码本体（机读契约）与教学文本（协议真源，红线 3）不翻译，翻译只在展示层。 | 中 | 否 | `lib/client.cjs`、`test/client-render.test.mjs`、`lib/settings-page.js`（词典形状参照） |
 | 86 | **`webcode-preset` 与 shipped standard 漂移：官方新增 `tool-office` 行，本模式未跟随**（2026-11-25 登记，**同日已修**）—— **修法见正文 #86 的「已修」段**：补 `tool-office`（按本模式「新行无读数照抄 standard」的口径保留）、删 `list-agents`（上游已并进主包，exports 无该子路径），并让 `KEPT_ROWS` 与差集清单一起跟随。挪回此前 `test/webcode-preset.test.mjs` 当前红，两条断言：① 官方 standard 有 `tool-office` 行，本模式三份清单（有意删/随之删/本就 disabled）都不含它；② `@deepseek-ai/dsh-tool-subagent-control/list-agents` 不在官方三预设里。**与本轮改动无关**：`git show HEAD:...client.cjs` 复跑同样失败。**为什么这条值得单独登记**：它是「官方新增行、本模式没跟」的守卫报出来的，不登记就会看起来像又一个红了几天的老问题。**若要修**：① 读 `reference/deepseek-harness` 的 shipped standard 确认 `tool-office` 是什么（**未读其作用，不猜**）；② 二选一并落成声明（跟随 / 加进「有意删」清单并写理由）；③ `list-agents` 同理确认子路径是否改了名；④ 修完先反向验证（回滚 → 必须变红）。与 `doc/ROADMAP.md` §六 F1「装完即可用」同族，但修复成本更低可先做。 | 中 | 否 | `test/webcode-preset.test.mjs`、`cordis.patch.yml`、`reference/deepseek-harness/packages/bundle` |
+| 87 | **右侧栏 iframe 与 DSH 会话的完整双向历史同步做不到（0.22.6 登记）**：0.22.6 已让 iframe 指向该会话的网页会话地址（`POST session-view`）、加了「新开网页对话」（`POST session-new`），但 iframe 内**手动**发的消息不会自动写进 DSH 会话历史——宿主没有给第三方插件写会话历史的 API（client 的 inject 只有 slots/sidebarRight*），iframe 与驱动页也不是同一个 CDP page、注入脚本不共享。同类插件（hadome 用浏览器扩展 + WebSocket + 无障碍树）靠装扩展绕开，本插件的产品边界是「不依赖浏览器扩展」，因此不采用。**若要真做**：需要宿主提供会话历史写入 API，或接受引入浏览器扩展——两者都超出「只改插件」的范围，须先做产品决策。 | 中 | 否 | `lib/client.cjs`（`Conversation` / `session-view` / `session-new`）、`lib/web-control.js`、本文件正文 #87 |
 
 > **一览表完整性（2026-09-16 修正；2026-09-26 补上闸门）**：本表此前**漏登记 #19 与 #20**（正文有、表里没有）。
 > 这两条都是可机检的登记错误，而当时没有任何闸门覆盖「正文条目 ↔ 表格条目」的一致性。
@@ -5592,3 +5593,38 @@ kimi 第 1 轮即被站点资源限制 BLOCKED 提前返回 ⇒ 无法区分「o
 直跑时主动拒跑**（守卫会打印「本文件必须在 NODE_TEST_CONTEXT=1 下跑」）。这不是失败，
 但让「逐文件跑全量」的手法（见 `AGENTS.md` §5，本机 `node --test` glob + 子进程会 EPERM）
 看起来像 3 个红。**不要把它们当缺陷修**——那个守卫是在保护真实 profile 不被测试写坏。
+
+---
+
+## #87 右侧栏 iframe 与 DSH 会话的完整双向历史同步（0.22.6 登记）
+
+**状态**：结构性缺口，**有意不修**（超出「只改插件」范围）。
+
+### 已做到（0.22.6）
+- 新增 `POST session-view`：按该 DSH 会话的 `webSessionId`（有形状站点）或 `landedUrl`
+  （无形状站点的落地锚）算出网页会话地址，右侧 iframe 把 path 挂到镜像源上。
+- 新增 `POST session-new` + 工具栏「新开网页对话」按钮：清掉本会话的网页会话绑定，
+  下一轮 `fresh=true` 走 `gotoFreshChat`，iframe 回站点根。
+- 两侧现在**指向同一条网页会话**（此前 iframe 恒指站点根，与 DSH 会话所在网页会话无关）。
+
+### 做不到的部分与原因（代码事实）
+1. **宿主无写入 API**：`client.cjs` 的 `inject` 只有 `slots` / `sidebarRightTabs` /
+   `sidebarRight`（`:514`）。插件能读会话身份（`useSessions`），但没有任何 API 把一条消息
+   **写进当前 DSH 会话的历史**。iframe 里手发的内容只能停留在网页/站点服务端。
+2. **不是同一个 page**：驱动的真实会话在无头 Playwright 持久 context 的 `page` 上
+   （`browser-driver.js` 的 `ensure()`），iframe 是 `<site>.localhost` 镜像源上的另一个
+   页面，只从 driver profile 借 cookie（`index.js` 的 `mirrorFor`）。驱动的捕获链
+   （`exposeBinding('__webcodeChunk')` + `addInitScript(captureInit)`）只装在 driver page
+   上，镜像注入脚本没有这个 binding ⇒ iframe 的操作不会进入驱动的事件流。
+3. **同类插件的绕法是装扩展**：hadome 用「编辑器扩展 + 浏览器扩展 + localhost WebSocket +
+   无障碍树」做到双向；three-water666/webcode 用浏览器扩展拦截工具调用。本插件的产品
+   边界是**不依赖浏览器扩展**（登录一次长期有效），故不采用。
+4. **官方侧栏浏览器也无能力**：`ISidebarRight` 只有 `openTab('browser',{url})`，第三方拿不到
+   CDP/注入；桌面端 webview 由主进程租约提供，不向插件开放。
+
+### 若将来要做（需先做产品决策，二选一）
+- 宿主提供「写会话历史 / 追加一条用户消息」的官方 API；或
+- 接受引入浏览器扩展（改变「零扩展」产品边界）。
+
+两者都超出本轮「只改插件」的范围。**在决策之前，不要把「两侧指向同一网页会话」
+宣传成「完整双向同步」**——这是 0.22.6 交付时如实标注的边界。
